@@ -1173,7 +1173,7 @@ header { padding: 17px 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="js/auth.js?v=2"></script>
+<script src="js/auth.js?v=3"></script>
 <script src="js/user-manager.js"></script>
 <script src="js/qrcode.js"></script>
 <script>
@@ -1199,6 +1199,10 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
     if (typeof firebase === 'undefined') { console.warn('compat firebase not loaded'); return; }
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     dbCompat = firebase.firestore(firebase.app());
+    // المتصفحات السحابية/الشبكات المقيدة تحجب قناة WebChannel (WebSocket)،
+    // فيظهر Firestore "unavailable" رغم أن الدخول والصلاحيات سليمة.
+    // فرض Long polling يجعل القراءة/المزامنة تمشي عبر HTTP بدل القناة المحجوبة.
+    try { dbCompat.settings({ experimentalForceLongPolling: true }); } catch(e) { console.warn('Firestore long polling:', e); }
     sessionAuth = firebase.auth(firebase.app());
     // استرجاع مدرّج الجلسة عند توفر MDROAuth (بعد تحميل auth.js)
     if (window.MDROAuth && window.MDROAuth.initSessionListener) {
