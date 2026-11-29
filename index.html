@@ -1173,7 +1173,7 @@ header { padding: 17px 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="js/auth.js?v=3"></script>
+<script src="js/auth.js?v=4"></script>
 <script src="js/user-manager.js"></script>
 <script src="js/qrcode.js"></script>
 <script>
@@ -1387,20 +1387,28 @@ const MdrSync = {
   /** يجدد إزاحة ساعة الجهاز عن ساعة السحابة ليكون المقارنة الزمنية عادلة */
   async refreshSkew() {
     if (!this.canRead() || !this.isOnline()) return this._skew;
-    try {
-      const ref = dbCompat.collection(this.probeColl).doc('skew');
-      await ref.set({ at: firebase.firestore.FieldValue.serverTimestamp() });
-      const snap = await ref.get();
-      if (snap.exists) {
-        const serverNow = this.ts(snap.data().at);
-        if (serverNow) {
-          this._skew = serverNow - Date.now();
-          this._skewValid = true;
-          try { localStorage.setItem('mdro_sync_skew', String(this._skew)); } catch {}
+    // كاش لمدة 10 دقائق: كل موجة مزامنة كانت تعمل كتابة+قراءة لمسبار الوقت
+    const now = Date.now();
+    if (this._skewValid && this._skewAt && now - this._skewAt < 10 * 60 * 1000) return this._skew;
+    if (this._skewPromise) return this._skewPromise;
+    this._skewPromise = (async () => {
+      try {
+        const ref = dbCompat.collection(this.probeColl).doc('skew');
+        await ref.set({ at: firebase.firestore.FieldValue.serverTimestamp() });
+        const snap = await ref.get();
+        if (snap.exists) {
+          const serverNow = this.ts(snap.data().at);
+          if (serverNow) {
+            this._skew = serverNow - Date.now();
+            this._skewValid = true;
+            this._skewAt = Date.now();
+            try { localStorage.setItem('mdro_sync_skew', String(this._skew)); } catch {}
+          }
         }
-      }
-    } catch {}
-    return this._skew;
+      } catch {}
+      return this._skew;
+    })().finally(() => { this._skewPromise = null; });
+    return this._skewPromise;
   },
 
   // سجل آخر تعديل محلي لكل مستند/حقل (زمن خام بساعة الجهاز؛ تُطبَّق إزاحة السيرفر وقت المقارنة)
@@ -1642,19 +1650,34 @@ const MdrSync = {
   /** يدفع كل قائمة الانتظار للسحابة (دمج) ويُبقي فقط ما فشل */
   async flushPending() {
     if (!this.canSync() || !this.isOnline()) return;
-    const q = this.readQueue();
+    if (this._flushPromise) return this._flushPromise;
+    if (Date.now() < (this._nextFlushAt || 0)) return; // تهدئة بعد فشل/حصة مستنفدة
+    let q = this.readQueue();
     if (!q.length) return;
-    if (this.canWrite()) await this.refreshSkew();
-    const failed = [];
-    for (const item of q) {
+    // مستند واحد = كتابة واحدة (آخر قيمة فقط) بدل إعادة نفس الحالة عشرات المرات
+    const byDoc = new Map();
+    q.forEach(item => {
       const doc = this.docIdFromKey(item.localKey);
-      const localData = localStorage.getItem(item.localKey);
-      if (!doc || localData == null) continue;
-      try {
-        await this.writeMerged(item.localKey, JSON.parse(localData));
-      } catch { failed.push(item); }
-    }
-    this.writeQueue(failed);
+      if (doc) byDoc.set(doc, item); // Map.set يعتبر آخر قيمة لنفس المستند
+    });
+    q = Array.from(byDoc.values());
+    this._flushPromise = (async () => {
+      const failed = [];
+      let lastErr = null;
+      for (const item of q) {
+        const doc = this.docIdFromKey(item.localKey);
+        const localData = localStorage.getItem(item.localKey);
+        if (!doc || localData == null) continue;
+        try {
+          await this.writeMerged(item.localKey, JSON.parse(localData));
+        } catch (e) { failed.push(item); lastErr = e; }
+      }
+      this.writeQueue(failed);
+      const errText = String((lastErr && (lastErr.code || lastErr.message)) || '');
+      const quotaHit = /resource-exhausted|quota|429|unavailable|offline/i.test(errText);
+      this._nextFlushAt = Date.now() + (quotaHit ? 5 * 60 * 1000 : failed.length ? 60 * 1000 : 2 * 1000);
+    })().finally(() => { this._flushPromise = null; });
+    return this._flushPromise;
   },
 
   /**
@@ -1761,7 +1784,7 @@ const MdrSync = {
           localStorage.removeItem(k);
         });
       }
-      if (this.canWrite()) await this.flushPending().catch(() => {});
+      // الدفع تم مرة واحدة في hardSync() قبل السحب — لا نعيده هنا
     } catch (e) { console.warn('syncAll:', e); return false; }
     return changed;
   },
@@ -1806,6 +1829,8 @@ const MdrSync = {
     if (!this.isOnline()) return false;
     await this.refreshSkew().catch(() => {});
     if (this.canWrite()) await this.flushPending().catch(() => {});
+    // المستمع اللحظي بيعكس أي تغيير بالفعل — لا حاجة لسحب المجموعة كاملة كل مرة
+    if (this._listeners) return false;
     const changed = await this.syncAll().catch(() => false);
     this.startListening();
     return changed;
@@ -1832,7 +1857,7 @@ function _deleteStorageKeys(keys) {
 
 // ── جدولة دورية خفيفة (دعم المرور أوفلاين→أونلاين حتى لو فات event) ──────────
 let _pullTimer = null;
-function schedulePull(ms = 1200) {
+function schedulePull(ms = 2000) {
   if (_pullTimer) clearTimeout(_pullTimer);
   _pullTimer = setTimeout(() => {
     if (!isOnline || !MdrSync.canRead() || _currentRole === 'blocked' || _currentRole === 'pending') return;

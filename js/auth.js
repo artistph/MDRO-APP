@@ -567,6 +567,19 @@ window.MDROAuth = (function () {
           if (user.isAnonymous) return;
           let disp = user.email || '';
           try { disp = sessionStorage.getItem('mdro_display_email') || disp; } catch {}
+          // كاش الدور: لا نقرأ users/{uid} عند كل إعادة فتح إن كان الكاش حديثاً.
+          // الدور الحقيقي يظل محمياً بقواعد Firestore في السحابة.
+          const cachedNow = cachedSession();
+          if (cachedNow && cachedNow.uid === user.uid &&
+              ['owner', 'editor', 'viewer'].indexOf(cachedNow.role) !== -1 &&
+              cachedNow.at && Date.now() - cachedNow.at < 15 * 60 * 1000) {
+            currentUser = { uid: user.uid, email: disp, name: cachedNow.name || disp.split('@')[0], role: cachedNow.role };
+            cacheSession(currentUser);
+            _setLocalRole(currentUser.role);
+            if (typeof callback === 'function') callback(true, { user: true, cached: true });
+            if (currentUser.role === 'owner') { ensureOwnerCode(); closeBootstrapIfNeeded(); }
+            return;
+          }
           fetchUserWithRetry(user.uid).then(d => {
             if (!d && _lastFetchError) console.warn('[MDROAuth] session users/{uid} read failed:', _lastFetchError.code || _lastFetchError.message, _lastFetchError);
             const cached = cachedSession();
