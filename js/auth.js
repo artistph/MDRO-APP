@@ -19,25 +19,54 @@ window.MDROAuth = (function () {
   const sessionCacheKey = 'mdro-auth-session';
 
   /* ---------- أدوات داخلية ---------- */
+  let _lastFetchError = null;
+
+  async function readUserDoc(uid) {
+    const snap = await dbCompat.collection('users').doc(uid).get();
+    return snap.exists ? snap.data() : null;
+  }
+
   async function fetchUser(uid) {
-    try {
-      const snap = await dbCompat.collection('users').doc(uid).get();
-      return snap.exists ? snap.data() : null;
-    } catch { return null; }
+    try { return await readUserDoc(uid); } catch { return null; }
   }
 
   /** جلب مستند المستخدم مع إعادة محاولة للأخطاء العابرة (شبكة/Firestore)
-   *  حتى لا يسقط دور مستخدم حقيقي إلى pending بسبب قراءة فاشلة لحظياً */
+   *  حتى لا يسقط دور مستخدم حقيقي إلى pending بسبب قراءة فاشلة لحظياً.
+   *  بيسجّل خطأ Firestore الحقيقي في _lastFetchError عشان شاشة الدخول
+   *  تفرّق بين "الحساب غير مصرّح" و"القراءة فشلت". */
   async function fetchUserWithRetry(uid, tries) {
     const max = tries || 3;
-    let d = null;
+    let d = null, lastErr = null;
+    _lastFetchError = null;
     for (let i = 0; i < max; i++) {
-      d = await fetchUser(uid);
-      if (d) return d;
-      if (navigator.onLine === false) return null;
-      await new Promise(r => setTimeout(r, 500));
+      try {
+        d = await readUserDoc(uid);
+        lastErr = null;
+        if (d) { _lastFetchError = null; return d; }
+      } catch (e) {
+        lastErr = e;
+        d = null;
+      }
+      if (navigator.onLine === false) break;
+      if (i < max - 1) await new Promise(r => setTimeout(r, 600));
     }
+    _lastFetchError = lastErr;
     return d;
+  }
+
+  /** ترجمة خطأ Firestore لرسالة واضحة للمستخدم/المبرمج بدل رسالة "غير مصرّح" المضلّلة */
+  function fsError(e) {
+    const code = (e && e.code) || '';
+    const map = {
+      'permission-denied': 'رفض Firestore (permission-denied) — راجع قواعد الأمان أو دور الحساب في users/{uid}',
+      'unavailable': 'Firestore غير متاح (unavailable) — مشكلة شبكة/خادم، حاول مرة أخرى',
+      'deadline-exceeded': 'انتهت مهلة قراءة Firestore (deadline-exceeded) — اتصال بطيء، حاول مرة أخرى',
+      'internal': 'خطأ داخلي في Firestore (internal) — حاول مرة أخرى',
+      'unauthenticated': 'جلسة Firebase غير صالحة (unauthenticated) — أعد تسجيل الدخول',
+      'failed-precondition': 'Firestore رفض العملية (failed-precondition) — راجع إعدادات المشروع',
+    };
+    const msg = map[code] || (e && e.message ? String(e.message).replace(/^Error:\s*/i, '') : 'خطأ Firestore غير معروف');
+    return (code ? code + ' — ' : '') + msg;
   }
 
   async function loadBootstrapOwner() {
@@ -139,13 +168,18 @@ window.MDROAuth = (function () {
         const cred = await sessionAuth.signInWithEmailAndPassword(em, password);
         uid = cred.user.uid;
         displayEmail = cred.user.email || em;
-        d = await fetchUser(uid);
+        d = await fetchUserWithRetry(uid, 3);
       } catch (e) {
         // إن فشل الدخول عبر compat، نتأكد من ترجمة الخطأ
         return { ok: false, msg: errorMsg(e) };
       }
 
       if (!d) {
+        const readErr = _lastFetchError;
+        if (readErr) {
+          console.warn('[MDROAuth] users/{uid} read failed:', readErr.code || readErr.message, readErr);
+          return { ok: false, msg: 'تعذّر قراءة بيانات الحساب من Firestore: ' + fsError(readErr) + ' — الحساب مش بالضرورة غير مصرّح.' };
+        }
         await sessionAuth.signOut().catch(() => {});
         return { ok: false, msg: 'هذا الحساب غير مصرّح له بالدخول بعد — راجع مالك النظام.' };
       }
@@ -534,6 +568,7 @@ window.MDROAuth = (function () {
           let disp = user.email || '';
           try { disp = sessionStorage.getItem('mdro_display_email') || disp; } catch {}
           fetchUserWithRetry(user.uid).then(d => {
+            if (!d && _lastFetchError) console.warn('[MDROAuth] session users/{uid} read failed:', _lastFetchError.code || _lastFetchError.message, _lastFetchError);
             const cached = cachedSession();
             // لا نلمح بالـ viewer افتراضياً عند فشل جلب المستند — نتحسس أدق مصدر محفوظ
             let role = (d && d.role) || (cached && cached.uid === user.uid ? (cached.role || '') : '');
