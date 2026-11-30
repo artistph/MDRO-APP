@@ -1173,7 +1173,7 @@ header { padding: 17px 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="js/auth.js?v=4"></script>
+<script src="js/auth.js?v=5"></script>
 <script src="js/user-manager.js"></script>
 <script src="js/qrcode.js"></script>
 <script>
@@ -1438,12 +1438,24 @@ const MdrSync = {
   },
 
   // ===== قائمة الانتظار (للانقطاع) =====
+  // حماية من هجرة قديمة كانت تضع مفاتيح شهور سابقة في الطابور فتعيد
+  // كتابتها على السحابة. يُسمح بالشهر الحالي والسابق فقط.
+  isRecentKey(localKey) {
+    const m = /^(?:mdro_)?(?:(\d{4})_(\d{1,2})_|incomplete_(\d{4})_(\d{1,2})$)/.exec(localKey || '');
+    if (!m) return true; // مفاتيح غير مرتبطة بشهر لا تُحكم هنا
+    const y = parseInt(m[1] || m[3], 10);
+    const mo = parseInt(m[2] || m[4], 10);
+    if (!y || isNaN(mo)) return true;
+    const now = new Date();
+    return new Date(y, mo, 1) >= new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  },
   readQueue() {
     try { return JSON.parse(localStorage.getItem(this.pendingKey) || '[]'); }
     catch { return []; }
   },
   writeQueue(q) { try { localStorage.setItem(this.pendingKey, JSON.stringify(q)); } catch {} },
   enqueue(localKey) {
+    if (!this.isRecentKey(localKey)) { console.warn('[SYNC] enqueue skipped old month:', localKey); return; }
     const q = this.readQueue();
     if (!q.some(i => i.localKey === localKey)) q.push({ localKey });
     this.writeQueue(q);
@@ -1653,6 +1665,11 @@ const MdrSync = {
     if (this._flushPromise) return this._flushPromise;
     if (Date.now() < (this._nextFlushAt || 0)) return; // تهدئة بعد فشل/حصة مستنفدة
     let q = this.readQueue();
+    if (!q.length) return;
+    // تجاهل أي مفاتيح شهور قديمة وصلت للطابور من هجرة سابقة
+    const recent = q.filter(item => this.isRecentKey(item.localKey));
+    if (recent.length !== q.length) this.writeQueue(recent);
+    q = recent;
     if (!q.length) return;
     // مستند واحد = كتابة واحدة (آخر قيمة فقط) بدل إعادة نفس الحالة عشرات المرات
     const byDoc = new Map();
@@ -1919,10 +1936,9 @@ function updateSyncBadge() {
     const man = JSON.parse(localStorage.getItem('mdro_deletions_manifest') || 'null');
     if (man && Array.isArray(man.keys)) {
       man.keys.forEach(k => {
-        if (!MDRO_SYNC_RE.test(k)) { localStorage.removeItem(k); return; }
-        const arr = /^mdro_incomplete|_cases$/.test(k);
-        localStorage.setItem(k, JSON.stringify(arr ? [] : {}));
-        MdrSync.enqueue(k);
+        // هجرة قديمة: ننظّف بيانات الجهاز فقط. كنا نعيد تعيينها فارغة
+        // ونضيفها لطابور الرفع، فتُكتب على شهور قديمة (أبريل/مايو) بلا سبب.
+        localStorage.removeItem(k);
       });
       localStorage.removeItem('mdro_deletions_manifest');
       localStorage.removeItem('mdro_deletions_applied_ts');
