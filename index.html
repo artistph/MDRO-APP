@@ -1173,7 +1173,7 @@ header { padding: 17px 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="js/auth.js?v=5"></script>
+<script src="js/auth.js?v=6"></script>
 <script src="js/user-manager.js"></script>
 <script src="js/qrcode.js"></script>
 <script>
@@ -1439,7 +1439,7 @@ const MdrSync = {
 
   // ===== قائمة الانتظار (للانقطاع) =====
   // حماية من هجرة قديمة كانت تضع مفاتيح شهور سابقة في الطابور فتعيد
-  // كتابتها على السحابة. يُسمح بالشهر الحالي والسابق فقط.
+  // كتابتها على السحابة. يُسمح بآخر ٣ شهور (الحالي + اللي قبله + اللي قبله).
   isRecentKey(localKey) {
     const m = /^(?:mdro_)?(?:(\d{4})_(\d{1,2})_|incomplete_(\d{4})_(\d{1,2})$)/.exec(localKey || '');
     if (!m) return true; // مفاتيح غير مرتبطة بشهر لا تُحكم هنا
@@ -1447,7 +1447,7 @@ const MdrSync = {
     const mo = parseInt(m[2] || m[4], 10);
     if (!y || isNaN(mo)) return true;
     const now = new Date();
-    return new Date(y, mo, 1) >= new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return new Date(y, mo, 1) >= new Date(now.getFullYear(), now.getMonth() - 2, 1);
   },
   readQueue() {
     try { return JSON.parse(localStorage.getItem(this.pendingKey) || '[]'); }
