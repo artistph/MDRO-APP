@@ -1,46 +1,56 @@
 // ═══════════════════════════════════════════════════════════
 // MDRO App – Service Worker (Caching + Firebase Messaging)
 // ═══════════════════════════════════════════════════════════
-importScripts('https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js');
-importScripts('https://www.gstatic.com/firebasejs/10.7.0/firebase-messaging.js');
-
-firebase.initializeApp({
-  apiKey: "AIzaSyDttIrm6BxTtW2e20vGWS2Mqxitwxp6J7I",
-  authDomain: "mdro-379fd.firebaseapp.com",
-  projectId: "mdro-379fd",
-  storageBucket: "mdro-379fd.firebasestorage.app",
-  messagingSenderId: "409523753719",
-  appId: "1:409523753719:web:06b09908f23a3f6ec1f9f2"
-});
-
-const messaging = firebase.messaging();
-
-messaging.onBackgroundMessage((payload) => {
-  const { title, body, icon, badge } = payload.notification || {};
-  self.registration.showNotification(title || 'MDRO', {
-    body: body || '',
-    icon: icon || '/MDRO-APP/icon-192.png',
-    badge: badge || '/MDRO-APP/icon-192.png',
-    dir: 'rtl',
-    lang: 'ar',
-    requireInteraction: true,
-  });
-});
-
 // ── Caching ────────────────────────────────────────────────
-const CACHE_VERSION = 'mdro-v205';
+const CACHE_VERSION = 'mdro-v207';
 const CACHE = CACHE_VERSION;
 
+// يعتمد على أصل الموقع الحالي (Firebase Hosting أو أي مضيف آخر) بدل تثبيت
+// روابط GitHub Pages القديمة. هذا يضمن أن الكاش والـ offline يخصان نفس
+// النسخة التي يفتحها المستخدم فعلاً.
+const APP_BASE = new URL('./', self.location.href).href;
+
+// ── Firebase Messaging (اختياري) ───────────────────────────
+// SDK محلي داخل الموقع: بعض الشبكات/المتصفحات تمنع importScripts من gstatic
+// داخل الـ Service Worker. أي فشل هنا لا يجب أن يمنع تثبيت SW أو الكاش.
+try {
+  importScripts(APP_BASE + 'vendor/firebase-app.js', APP_BASE + 'vendor/firebase-messaging.js');
+
+  firebase.initializeApp({
+    apiKey: "AIzaSyDttIrm6BxTtW2e20vGWS2Mqxitwxp6J7I",
+    authDomain: "mdro-379fd.firebaseapp.com",
+    projectId: "mdro-379fd",
+    storageBucket: "mdro-379fd.firebasestorage.app",
+    messagingSenderId: "409523753719",
+    appId: "1:409523753719:web:06b09908f23a3f6ec1f9f2"
+  });
+
+  const messaging = firebase.messaging();
+
+  messaging.onBackgroundMessage((payload) => {
+    const { title, body, icon, badge } = payload.notification || {};
+    self.registration.showNotification(title || 'MDRO', {
+      body: body || '',
+      icon: icon || (APP_BASE + 'icon-192.png'),
+      badge: badge || (APP_BASE + 'icon-192.png'),
+      dir: 'rtl',
+      lang: 'ar',
+      requireInteraction: true,
+    });
+  });
+} catch (err) {
+  console.warn('[SW] Firebase messaging unavailable; caching continues:', err);
+}
 const CORE_FILES = [
-  'https://artistph.github.io/MDRO-APP/',
-  'https://artistph.github.io/MDRO-APP/index.html',
-  'https://artistph.github.io/MDRO-APP/install.html',
-  'https://artistph.github.io/MDRO-APP/manifest.json',
-  'https://artistph.github.io/MDRO-APP/icon-192.png',
-  'https://artistph.github.io/MDRO-APP/icon-512.png',
-  'https://artistph.github.io/MDRO-APP/sw.js',
-  'https://artistph.github.io/MDRO-APP/js/qrcode.js',
-  'https://artistph.github.io/MDRO-APP/logo.png'
+  APP_BASE,
+  APP_BASE + 'index.html',
+  APP_BASE + 'install.html',
+  APP_BASE + 'manifest.json',
+  APP_BASE + 'icon-192.png',
+  APP_BASE + 'icon-512.png',
+  APP_BASE + 'sw.js',
+  APP_BASE + 'js/qrcode.js',
+  APP_BASE + 'logo.png'
 ];
 
 self.addEventListener('install', event => {
@@ -80,7 +90,7 @@ self.addEventListener('fetch', event => {
   // فوراً بدل بقاء نسخة قديمة في الكاش للقرون (سبب شائع لعدم ظهور بيانات/تحديثات).
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then(networkRes => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();
@@ -89,17 +99,17 @@ self.addEventListener('fetch', event => {
           return networkRes;
         })
         .catch(() =>
-          caches.match(req).then(cached => cached || caches.match('https://artistph.github.io/MDRO-APP/index.html'))
+          caches.match(req).then(cached => cached || caches.match(APP_BASE + 'index.html'))
         )
     );
     return;
   }
 
-  const isAppFile = CORE_FILES.some(f => req.url === f || req.url.startsWith('https://artistph.github.io/MDRO-APP/'));
+  const isAppFile = req.url.startsWith(APP_BASE);
 
   if (isAppFile) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then(networkRes => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();
@@ -109,7 +119,7 @@ self.addEventListener('fetch', event => {
         })
         .catch(() => {
           return caches.match(req).then(cached => {
-            return cached || caches.match('https://artistph.github.io/MDRO-APP/index.html');
+            return cached || caches.match(APP_BASE + 'index.html');
           });
         })
     );
@@ -123,7 +133,7 @@ self.addEventListener('fetch', event => {
             caches.open(CACHE).then(cache => cache.put(req, clone));
           }
           return networkRes;
-        });
+        }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
       })
     );
   }

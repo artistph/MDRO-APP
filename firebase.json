@@ -4,7 +4,7 @@
     "ignore": [
       "firebase.json",
       ".firebaserc",
-      "firestore.rules",
+      "firestore.rules*",
       "firestore.indexes.json",
       "**/.*",
       "**/node_modules/**",
@@ -12,10 +12,6 @@
       "LICENSE",
       "**/*.md",
       "firebase-key.json",
-      "ldm_bridge.py",
-      "ldm_data.json",
-      "start_bridge.bat",
-      "requirements.txt",
       "*.wmf",
       "*.docx"
     ],
@@ -24,6 +20,18 @@
         "source": "/sw.js",
         "headers": [
           { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }
         ]
       },
       {

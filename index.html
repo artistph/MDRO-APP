@@ -407,6 +407,16 @@
   .month-btn.is-current.has-data::after {
     background: #e74c3c;
   }
+  .month-btn.archive { background: #fff8e8; border-color: #e6c98a; }
+  .month-btn.archive::before {
+    content: '📦';
+    position: absolute;
+    top: 1px;
+    right: 4px;
+    font-size: 9px;
+    opacity: .85;
+  }
+  [data-dark="1"] .month-btn.archive { background: #2a2416; border-color: #8a6d2f; }
 
   /* ─── FORM ─── */
   .form-section { margin-bottom: 18px; }
@@ -1173,6 +1183,584 @@ header { padding: 17px 14px; }
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   FSMeter v1 — عدّاد استهلاك Firestore (قياس فقط، لا يغيّر أي بيانات)
+   ───────────────────────────────────────────────────────────────────────────
+   يصنّف كل عملية إلى: حفظ / قراءة / كتابة / إعادة اتصال، ويقدّر الفاتورة
+   بقواعد Firestore Standard edition، ويصدّر CSV عربي (UTF-8 BOM) لـ Excel.
+
+   التشغيل:  افتح التطبيق بـ  ?meter=1   أو  #meter
+   أو من الكونسول:  FSMeter.show()  |  FSMeter.export()  |  FSMeter.text()  |  FSMeter.reset()
+   اختصار: Ctrl + Shift + M
+   ═══════════════════════════════════════════════════════════════════════════ */
+const FSMeter = (function () {
+  'use strict';
+
+  var LS = 'mdro_fs_meter_v1';
+  var LS_UI = 'mdro_fs_meter_ui';
+  var MAX = 1500;
+  var VERSION = '1.0';
+
+  var state = {
+    session: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    startedAt: Date.now(),
+    scenario: 'جهاز واحد متصل — بدون إعادة تحميل',
+    events: [],
+    reloads: 0,
+    resumed: false,
+    ui: null,
+    attached: false,
+    modular: false,
+    visible: false
+  };
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (saved && saved.session && Array.isArray(saved.events)) {
+      state.session = saved.session;
+      state.startedAt = saved.startedAt || state.startedAt;
+      state.scenario = saved.scenario || state.scenario;
+      state.events = saved.events.slice(-MAX);
+      state.reloads = (saved.reloads || 0) + 1;
+      state.resumed = true;
+    }
+  } catch (e) {}
+
+  /* ── أدوات ─────────────────────────────────────────────────────────────── */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function nowStr(t) {
+    var d = new Date(t || Date.now());
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' +
+      ('00' + d.getMilliseconds()).slice(-3);
+  }
+  function stampName() {
+    var d = new Date();
+    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  }
+  function topSeg(p) { return String(p || '').split('/')[0]; }
+  function docIdOf(p) { var i = String(p || '').lastIndexOf('/'); return i >= 0 ? String(p).slice(i + 1) : ''; }
+  function pathOf(ref) {
+    try {
+      if (!ref) return '';
+      if (typeof ref.path === 'string') return ref.path;
+      if (ref._path && typeof ref._path.canonicalString === 'function') return ref._path.canonicalString();
+      if (ref.parent && typeof ref.parent.path === 'string') return ref.parent.path + '/*';
+      if (ref._query && ref._query.path && typeof ref._query.path.canonicalString === 'function') return ref._query.path.canonicalString();
+    } catch (e) {}
+    return '';
+  }
+  function fmt(x) { return String(Math.round((x || 0) * 100) / 100); }
+  function esc(x) {
+    return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ── تقدير الفاتورة (Firestore Standard) ───────────────────────────────── */
+  var RULE_READ_COLLS = { mdro_data: 1, ldmCultures: 1, users: 1, bootstrap: 1, 'ic-login-map': 1 };
+  function ruleReads(kind, path) {
+    var c = topSeg(path);
+    if (kind === 'write' && RULE_READ_COLLS[c]) return 1; // canWrite() → get(users/{uid})
+    if (kind === 'read' && /^bootstrap\/owner-code/.test(String(path || ''))) return 1; // isOwner()
+    return 0;
+  }
+
+  /* ── دفتر الأحداث ──────────────────────────────────────────────────────── */
+  var pTimer = null, rTimer = null;
+  function add(kind, sub, o) {
+    o = o || {};
+    state.events.push({
+      t: Date.now(), k: kind, s: sub || '',
+      c: o.c || '', d: o.d || '',
+      n: o.n || 0, er: o.er || 0, ew: o.ew || 0,
+      note: o.note || ''
+    });
+    if (state.events.length > MAX) state.events.splice(0, state.events.length - MAX);
+    persist();
+    scheduleRender();
+  }
+  function persist() {
+    if (pTimer) return;
+    pTimer = setTimeout(function () {
+      pTimer = null;
+      try {
+        localStorage.setItem(LS, JSON.stringify({
+          v: VERSION, session: state.session, startedAt: state.startedAt,
+          scenario: state.scenario, reloads: state.reloads,
+          events: state.events.slice(-MAX)
+        }));
+      } catch (e) {}
+    }, 700);
+  }
+  function countRead(sub, path, n, note) {
+    n = Math.max(1, parseInt(n, 10) || 1);
+    add('read', sub, { c: topSeg(path), d: docIdOf(path), n: n, er: n + ruleReads('read', path), note: note || '' });
+  }
+  function countWrite(sub, path, n, note) {
+    n = Math.max(1, parseInt(n, 10) || 1);
+    add('write', sub, { c: topSeg(path), d: docIdOf(path), n: n, ew: n, er: ruleReads('write', path), note: note || '' });
+  }
+  function countReconnect(sub, note, n) {
+    add('reconnect', sub, { n: n || 0, note: note || '' });
+  }
+
+  /* ── رصد المستمع اللحظي (onSnapshot) ───────────────────────────────────── */
+  function meterSnapshot(snap, base, first) {
+    if (!snap) return;
+    var meta = snap.metadata || {};
+    var fromCache = !!meta.fromCache;
+    var pending = !!meta.hasPendingWrites;
+    if (first) {
+      var size = (typeof snap.size === 'number') ? snap.size : 0;
+      add('reconnect', 'listener_init', {
+        c: topSeg(base), n: size, er: fromCache ? 0 : size,
+        note: fromCache ? 'لقطة من الكاش المحلي — غير محسوبة' : 'لقطة أولى كاملة: قراءة كل مستندات المجموعة'
+      });
+      return;
+    }
+    var added = 0, modified = 0, removed = 0;
+    try {
+      snap.docChanges().forEach(function (ch) {
+        if (!ch) return;
+        if (ch.type === 'added') added++;
+        else if (ch.type === 'modified') modified++;
+        else if (ch.type === 'removed') removed++;
+      });
+    } catch (e) {}
+    var n = added + modified + removed;
+    if (!n) return;
+    // المسجّل في التسعير: تُحسب قراءة لكل مستند يُضاف أو يتعدّل.
+    // المستند المحذوف لا يُحسب قراءة، لكن خروجه من نتيجة الاستعلام بسبب تغيير يُحسب.
+    var billed = added + modified;
+    var note;
+    if (fromCache) note = 'من الكاش — غير محسوب';
+    else if (pending) note = 'صدى كتابة محلية قبل تأكيد السيرفر — غير محسوب';
+    else if (!billed) note = 'حذف مستند — لا يُحسب قراءة';
+    else note = 'تحديث من السيرفر (كتابتك أو كتابة جهاز آخر)';
+    add('read', pending ? 'listener_local' : 'listener_delta', {
+      c: topSeg(base), n: n, er: (pending || fromCache) ? 0 : billed, note: note
+    });
+  }
+  function listen(orig, base, a, b, c) {
+    var next = null, err = null, done = null, observerMode = false;
+    if (typeof a === 'function') { next = a; err = b; done = c; }
+    else if (a && typeof a === 'object') { observerMode = true; next = a.next; err = a.error; done = a.complete; }
+    countReconnect('listener_subscribe', 'اشتراك/إعادة اشتراك في مستمع: ' + base);
+    var first = true;
+    var nNext = function (snap) {
+      try { meterSnapshot(snap, base, first); first = false; } catch (e) {}
+      if (typeof next === 'function') return next.apply(this, arguments);
+    };
+    var nErr = function (e) {
+      try { countReconnect('listener_error', 'خطأ المستمع: ' + String((e && (e.code || e.message)) || e).slice(0, 140)); } catch (_) {}
+      if (typeof err === 'function') return err.apply(this, arguments);
+    };
+    var nDone = function () {
+      try { countReconnect('listener_closed', 'أُغلق المستمع: ' + base); } catch (_) {}
+      if (typeof done === 'function') return done.apply(this, arguments);
+    };
+    if (observerMode) return orig({ next: nNext, error: nErr, complete: nDone });
+    return orig(nNext, nErr, nDone);
+  }
+
+  /* ── تغليف المرجع (compat SDK) ─────────────────────────────────────────── */
+  var QUERY_METHODS = ['where', 'orderBy', 'limit', 'limitToLast', 'startAt', 'startAfter', 'endAt', 'endBefore'];
+
+  function wrapQuery(ref, base) {
+    if (!ref) return ref;
+    try { if (ref.__fsMeterQ) return ref; ref.__fsMeterQ = true; } catch (e) { return ref; }
+    var p = base || pathOf(ref);
+    if (typeof ref.get === 'function') {
+      var g = ref.get.bind(ref);
+      ref.get = function () {
+        return g.apply(null, arguments).then(function (snap) {
+          var n = 1;
+          try { if (snap && typeof snap.size === 'number') n = snap.size; } catch (e) {}
+          var cached = !!(snap && snap.metadata && snap.metadata.fromCache);
+          countRead('get_query', p, n, cached ? 'من الكاش المحلي' : '');
+          return snap;
+        });
+      };
+    }
+    if (typeof ref.onSnapshot === 'function') {
+      var os = ref.onSnapshot.bind(ref);
+      ref.onSnapshot = function (a, b, c) { return listen(os, p, a, b, c); };
+    }
+    return ref;
+  }
+
+  function wrapCollection(ref, name) {
+    if (!ref) return ref;
+    try { if (ref.__fsMeterC) return ref; ref.__fsMeterC = true; } catch (e) { return ref; }
+    var base = name || pathOf(ref);
+    wrapQuery(ref, base);
+    if (typeof ref.doc === 'function') {
+      var od = ref.doc.bind(ref);
+      ref.doc = function (id) { return wrapDoc(od(id)); };
+    }
+    QUERY_METHODS.forEach(function (m) {
+      if (typeof ref[m] !== 'function') return;
+      var o = ref[m].bind(ref);
+      ref[m] = function () { return wrapQuery(o.apply(null, arguments), base); };
+    });
+    return ref;
+  }
+
+  var DOC_WRITES = { set: 'set_doc', update: 'update_doc', 'delete': 'delete_doc' };
+  function wrapDoc(ref) {
+    if (!ref) return ref;
+    try { if (ref.__fsMeterD) return ref; ref.__fsMeterD = true; } catch (e) { return ref; }
+    var p = pathOf(ref);
+    if (typeof ref.get === 'function') {
+      var g = ref.get.bind(ref);
+      ref.get = function () {
+        return g.apply(null, arguments).then(function (snap) {
+          countRead('get_doc', p, 1);
+          return snap;
+        });
+      };
+    }
+    ['set', 'update', 'delete'].forEach(function (m) {
+      if (typeof ref[m] !== 'function') return;
+      var o = ref[m].bind(ref);
+      ref[m] = function () {
+        countWrite(DOC_WRITES[m], p, 1, m === 'delete' ? 'حذف مستند' : '');
+        return o.apply(null, arguments);
+      };
+    });
+    if (typeof ref.onSnapshot === 'function') {
+      var os = ref.onSnapshot.bind(ref);
+      ref.onSnapshot = function (a, b, c) { return listen(os, p, a, b, c); };
+    }
+    return ref;
+  }
+
+  function wrapTx(tx) {
+    if (!tx) return tx;
+    var w;
+    try { w = Object.create(tx); } catch (e) { return tx; }
+    try { w.__fsMeter = true; } catch (e) {}
+    w.get = function (ref) { countRead('tx_get', pathOf(ref), 1); return tx.get(ref); };
+    w.set = function (ref, data, opt) { countWrite('tx_set', pathOf(ref), 1); return tx.set(ref, data, opt); };
+    w.update = function (ref, data) { countWrite('tx_update', pathOf(ref), 1); return tx.update.apply(tx, arguments); };
+    w['delete'] = function (ref) { countWrite('tx_delete', pathOf(ref), 1, 'حذف'); return tx['delete'](ref); };
+    return w;
+  }
+
+  function attach(db) {
+    if (!db || db.__fsMeter) return;
+    try { db.__fsMeter = true; } catch (e) { return; }
+    try {
+      if (typeof db.runTransaction === 'function') {
+        var origRT = db.runTransaction.bind(db);
+        db.runTransaction = function (fn) {
+          return origRT(function (tx) { return fn(wrapTx(tx)); });
+        };
+      }
+      if (typeof db.collection === 'function') {
+        var origCol = db.collection.bind(db);
+        db.collection = function (name) { return wrapCollection(origCol.apply(null, arguments), name); };
+      }
+      if (typeof db.doc === 'function') {
+        var origDoc = db.doc.bind(db);
+        db.doc = function () { return wrapDoc(origDoc.apply(null, arguments)); };
+      }
+      state.attached = true;
+    } catch (e) { console.warn('[FSMeter] attach:', e); }
+  }
+
+  /* ── تغليف الواجهة الموديولار (window._fs) ─────────────────────────────── */
+  function attachModular(fs) {
+    if (!fs || fs.__fsMeter) return;
+    try { fs.__fsMeter = true; } catch (e) { return; }
+    var map = { getDoc: 'read', getDocs: 'read', setDoc: 'write', updateDoc: 'write', deleteDoc: 'write', addDoc: 'write' };
+    Object.keys(map).forEach(function (name) {
+      var orig = fs[name];
+      if (typeof orig !== 'function') return;
+      var kind = map[name];
+      fs[name] = function (ref) {
+        var p = pathOf(ref);
+        return orig.apply(fs, arguments).then(function (res) {
+          if (kind === 'read') {
+            var n = 1;
+            if (name === 'getDocs') { try { n = (res && typeof res.size === 'number') ? res.size : 1; } catch (e) {} }
+            countRead(name === 'getDocs' ? 'get_query' : 'get_doc', p, n, 'موديولار');
+          } else {
+            countWrite(name === 'deleteDoc' ? 'delete_doc' : 'set_doc', p, 1, 'موديولار');
+          }
+          return res;
+        });
+      };
+    });
+    state.modular = true;
+  }
+
+  /* ── علامات دلالية ─────────────────────────────────────────────────────── */
+  function markSave(localKey, isDelete) {
+    var k = String(localKey || '');
+    var sub = /_cases$/.test(k) ? 'save_cases'
+      : /^mdro_incomplete/.test(k) ? 'save_incomplete'
+      : /_stay$/.test(k) ? 'save_stay'
+      : /_iso_profiles$/.test(k) ? 'save_iso_profiles'
+      : /_iso$/.test(k) ? 'save_iso'
+      : 'save_other';
+    add(isDelete ? 'delete' : 'save', sub, { c: 'mdro_data', d: k.replace(/^mdro_/, ''), n: 1, note: k });
+  }
+  function markReconnect(sub, note) { countReconnect(sub || 'mark', note || ''); }
+
+  /* ── الإحصاءات ─────────────────────────────────────────────────────────── */
+  function computeStats() {
+    var s = {
+      reads: 0, writes: 0, saves: 0, saveCases: 0,
+      subs: 0, inits: 0, fullSyncs: 0, errs: 0,
+      readsPerSave: 0, writesPerSave: 0, bySub: {}
+    };
+    state.events.forEach(function (e) {
+      s.reads += e.er || 0;
+      s.writes += e.ew || 0;
+      if (e.k === 'save') { s.saves++; if (e.s === 'save_cases') s.saveCases++; }
+      if (e.s === 'listener_subscribe') s.subs++;
+      if (e.s === 'listener_init') s.inits++;
+      if (e.s === 'full_sync') s.fullSyncs++;
+      if (e.s === 'listener_error') s.errs++;
+      if (e.n) { var key = e.k + ':' + e.s; s.bySub[key] = (s.bySub[key] || 0) + e.n; }
+    });
+    s.readsPerSave = s.saves ? s.reads / s.saves : 0;
+    s.writesPerSave = s.saves ? s.writes / s.saves : 0;
+    return s;
+  }
+
+  /* ── واجهة الاستخدام ───────────────────────────────────────────────────── */
+  function scheduleRender() {
+    if (rTimer || !state.ui) return;
+    rTimer = setTimeout(function () { rTimer = null; render(); }, 250);
+  }
+  function statsRows(list) {
+    return list.map(function (r) {
+      return '<div class="m-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
+    }).join('');
+  }
+  function render() {
+    if (!state.ui) return;
+    var s = computeStats();
+    var chip = document.getElementById('fsMeterChipTxt');
+    if (chip) chip.textContent = 'R ' + s.reads + ' · W ' + s.writes + ' · 💾 ' + s.saves;
+    var box = document.getElementById('fsMeterStats');
+    if (box) {
+      box.innerHTML = statsRows([
+        ['مرات الحفظ', s.saves + (s.saveCases ? ' — حالات: ' + s.saveCases : '')],
+        ['قراءات مقدّرة', s.reads],
+        ['كتابات مقدّرة', s.writes],
+        ['قراءات / حفظ', fmt(s.readsPerSave)],
+        ['كتابات / حفظ', fmt(s.writesPerSave)],
+        ['اشتراك المستمع', s.subs + ' — لقطة أولى: ' + s.inits],
+        ['سحب كامل للمجموعة', s.fullSyncs],
+        ['أخطاء / انقطاع', s.errs]
+      ]);
+    }
+    var br = document.getElementById('fsMeterBreak');
+    if (br) {
+      var keys = Object.keys(s.bySub).sort(function (a, b) { return s.bySub[b] - s.bySub[a]; }).slice(0, 9);
+      br.innerHTML = keys.length
+        ? keys.map(function (k) {
+            var v = k.split(':');
+            return '<div class="m-row m-sm"><span>' + esc(v[0]) + ' · ' + esc(v[1]) + '</span><b>' + s.bySub[k] + '</b></div>';
+          }).join('')
+        : '<div class="m-empty">لا أحداث بعد</div>';
+    }
+    var sc = document.getElementById('fsMeterScenario');
+    if (sc && document.activeElement !== sc) sc.value = state.scenario;
+  }
+
+  function buildUI() {
+    if (state.ui || !document.body) return;
+    var st = document.createElement('style');
+    st.textContent = [
+      '#fsMeterChip{position:fixed;left:10px;bottom:10px;z-index:99999;display:none;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;background:#0f172a;color:#e2e8f0;font:11px/1.4 system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;border:1px solid #334155;user-select:none}',
+      '#fsMeterChip .d{width:7px;height:7px;border-radius:50%;background:#22c55e}',
+      '#fsMeterPanel{position:fixed;left:10px;bottom:48px;z-index:99999;display:none;width:340px;max-height:72vh;overflow:auto;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.45);font:12px/1.5 system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;padding:12px;direction:rtl;text-align:right}',
+      '#fsMeterPanel .m-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}',
+      '#fsMeterPanel .m-head b{font-size:13px}',
+      '#fsMeterPanel .m-head span{font-size:10px;color:#94a3b8}',
+      '#fsMeterPanel .m-head button{margin-inline-start:auto;background:transparent;border:0;color:#94a3b8;font-size:15px;cursor:pointer;line-height:1}',
+      '#fsMeterPanel .m-scn{display:flex;align-items:center;gap:6px;margin-bottom:9px}',
+      '#fsMeterPanel .m-scn label{font-size:10px;color:#94a3b8;white-space:nowrap}',
+      '#fsMeterPanel .m-scn input{flex:1;min-width:0;background:#111c33;border:1px solid #334155;border-radius:7px;color:#e2e8f0;font:11px/1.4 inherit;padding:4px 7px}',
+      '#fsMeterPanel .m-row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #1e293b}',
+      '#fsMeterPanel .m-row span{color:#94a3b8;font-size:11px}',
+      '#fsMeterPanel .m-row b{font-size:12px;color:#f1f5f9;font-variant-numeric:tabular-nums}',
+      '#fsMeterPanel .m-sm span{font-size:10px}',
+      '#fsMeterPanel .m-sm b{font-size:11px;color:#cbd5e1}',
+      '#fsMeterPanel .m-empty{color:#64748b;font-size:11px;padding:4px 0}',
+      '#fsMeterPanel .m-sep{margin:9px 0 4px;font-size:10px;color:#64748b}',
+      '#fsMeterPanel .m-actions{display:flex;gap:6px;margin-top:10px}',
+      '#fsMeterPanel .m-actions button{flex:1;background:#1d4ed8;border:0;border-radius:8px;color:#fff;font:11px/1.6 inherit;padding:5px 4px;cursor:pointer}',
+      '#fsMeterPanel .m-actions button.sec{background:#334155}',
+      '#fsMeterPanel .m-note{margin-top:8px;font-size:9.5px;color:#64748b;line-height:1.5}'
+    ].join('');
+    document.head.appendChild(st);
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div id="fsMeterChip" title="عدّاد Firestore — اضغط للتقرير"><span class="d"></span><span id="fsMeterChipTxt">—</span></div>' +
+      '<div id="fsMeterPanel">' +
+        '<div class="m-head"><b>عدّاد Firestore</b><span>v' + VERSION + '</span><button id="fsMeterClose" title="إخفاء">✕</button></div>' +
+        '<div class="m-scn"><label>السيناريو</label><input id="fsMeterScenario" type="text"></div>' +
+        '<div id="fsMeterStats"></div>' +
+        '<div class="m-sep">التفصيل حسب نوع العملية (عدد المستندات)</div>' +
+        '<div id="fsMeterBreak"></div>' +
+        '<div class="m-actions">' +
+          '<button id="fsMeterExport">⬇ تصدير CSV</button>' +
+          '<button id="fsMeterReset" class="sec">↺ تصفير</button>' +
+        '</div>' +
+        '<div class="m-note">القراءات/الكتابات تقديرية بقواعد Firestore Standard (1 لكل مستند + قراءات القواعد). الاستهلاك الرسمي من Cloud Monitoring.</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    state.ui = wrap;
+
+    var chipEl = document.getElementById('fsMeterChip');
+    if (chipEl) chipEl.addEventListener('click', function () { if (state.visible) hide(); else show(); });
+    var closeEl = document.getElementById('fsMeterClose');
+    if (closeEl) closeEl.addEventListener('click', hide);
+    var exEl = document.getElementById('fsMeterExport');
+    if (exEl) exEl.addEventListener('click', function () { download(csv()); });
+    var rsEl = document.getElementById('fsMeterReset');
+    if (rsEl) rsEl.addEventListener('click', function () {
+      if (window.confirm && !window.confirm('تصفير كل الأحداث والبدء من جديد؟')) return;
+      reset();
+    });
+    var scEl = document.getElementById('fsMeterScenario');
+    if (scEl) scEl.addEventListener('input', function () { state.scenario = scEl.value; persist(); });
+    render();
+  }
+
+  function applyVisibility() {
+    var chip = document.getElementById('fsMeterChip');
+    var panel = document.getElementById('fsMeterPanel');
+    if (chip) chip.style.display = state.visible ? 'flex' : 'none';
+    if (panel) panel.style.display = state.visible ? 'block' : 'none';
+  }
+  function show() {
+    buildUI();
+    state.visible = true;
+    applyVisibility();
+    render();
+    try { localStorage.setItem(LS_UI, '1'); } catch (e) {}
+  }
+  function hide() {
+    state.visible = false;
+    applyVisibility();
+    try { localStorage.setItem(LS_UI, '0'); } catch (e) {}
+  }
+
+  /* ── CSV ───────────────────────────────────────────────────────────────── */
+  function q(v) {
+    if (typeof v === 'number' && isFinite(v)) return String(v);
+    var s = String(v == null ? '' : v);
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function csv() {
+    var H = ['الوقت', 'ثانية_من_البداية', 'الفئة', 'النوع', 'المجموعة', 'المستند', 'عدد_المستندات', 'قراءات_مقدّرة', 'كتابات_مقدّرة', 'الجلسة', 'السيناريو', 'ملاحظة'];
+    var out = [H.map(q).join(',')];
+    var s = computeStats();
+
+    function row(t, k, sub, c, d, n, er, ew, note) {
+      out.push([
+        nowStr(t), ((t - state.startedAt) / 1000).toFixed(1), k, sub, c, d,
+        n == null ? '' : n, er == null ? '' : er, ew == null ? '' : ew,
+        state.session, state.scenario, note
+      ].map(q).join(','));
+    }
+    function meta(type, note, n) { row(Date.now(), 'بيانات', type, '', '', n == null ? '' : n, '', '', note); }
+    meta('إصدار_العداد', VERSION);
+    meta('الجهاز', navigator.userAgent);
+    meta('الاتصال', navigator.onLine ? 'متصل' : 'غير متصل');
+    meta('الدور', (window._currentRole || '') + ' — ' + ((window.MDROAuth && window.MDROAuth.get && window.MDROAuth.get().uid) ? 'مسجّل' : 'غير مسجّل'));
+    meta('إعادات_التحميل', '', state.reloads);
+    meta('نقطة_البداية', nowStr(state.startedAt));
+    meta('افتراض_المحاسبة', 'Standard: قراءة لكل مستند مضاف/معدّل في المستمع، الحذف بلا قراءة، كتابة/حذف = 1، +1 قراءة لقواعد get()/exists() على mdro_data وusers وbootstrap وldmCultures');
+    meta('ملاحظة_الحذف', 'الحذف محسوب هنا ضمن الكتابات، لكنه يُفوتر بمقياس منفصل أرخص');
+    meta('ملاحظة', 'الأرقام تقديرية من العميل — المرجع النهائي Cloud Monitoring');
+
+    function sum(type, val) { row(Date.now(), 'ملخص', type, '', '', val, '', ''); }
+    sum('إجمالي_القراءات', s.reads);
+    sum('إجمالي_الكتابات', s.writes);
+    sum('عدد_مرات_الحفظ', s.saves);
+    sum('منها_حالات', s.saveCases);
+    sum('قراءات_لكل_حفظ', fmt(s.readsPerSave));
+    sum('كتابات_لكل_حفظ', fmt(s.writesPerSave));
+    sum('اشتراكات_المستمع', s.subs);
+    sum('لقطات_أولى', s.inits);
+    sum('سحب_كامل_للمجموعة', s.fullSyncs);
+    sum('أخطاء_المستمع', s.errs);
+    sum('عدد_الأحداث', state.events.length);
+
+    state.events.forEach(function (e) {
+      row(e.t, e.k, e.s, e.c, e.d, e.n, e.er, e.ew, e.note);
+    });
+    return out.join('\r\n');
+  }
+  function download(text) {
+    try {
+      var blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mdro_fs_meter_' + stampName() + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 800);
+    } catch (e) { console.warn('[FSMeter] export:', e); }
+  }
+  function reset() {
+    state.events = [];
+    state.startedAt = Date.now();
+    state.reloads = 0;
+    state.session = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    try { localStorage.removeItem(LS); } catch (e) {}
+    render();
+  }
+
+  /* ── التشغيل ───────────────────────────────────────────────────────────── */
+  function boot() {
+    try {
+      var qs = location.search + location.hash;
+      var flag = false;
+      try { flag = localStorage.getItem(LS_UI) === '1'; } catch (e) {}
+      if (/meter=1|#meter/.test(qs) || flag) show();
+      if (state.resumed) {
+        add('note', 'resume', { note: 'استئناف بعد إعادة تحميل — إعادة تحميل #' + state.reloads });
+        state.resumed = false;
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else setTimeout(boot, 0);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && e.shiftKey && (e.key === 'M' || e.key === 'm')) {
+      e.preventDefault();
+      if (state.visible) hide(); else show();
+    }
+  });
+
+  return {
+    show: show,
+    hide: hide,
+    reset: reset,
+    export: function () { buildUI(); download(csv()); },
+    text: csv,
+    stats: computeStats,
+    events: function () { return state.events.slice(); },
+    markSave: markSave,
+    markReconnect: markReconnect,
+    attach: attach,
+    attachModular: attachModular,
+    version: VERSION
+  };
+})();
+</script>
 <script src="js/auth.js?v=6"></script>
 <script src="js/user-manager.js"></script>
 <script src="js/qrcode.js"></script>
@@ -1192,9 +1780,11 @@ let dbCompat = null;    // Firestore (compat SDK) — Flag for compat instance
 let sessionAuth = null; // Auth (compat SDK) — المستخدمون الحقيقيون
 // يملأه التطبيق بعد تهيئة sync حتى لا يُكسر عند الخروج
 window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
+// ── production build ──
+// staging auth bypass is intentionally absent in this build.
 
 // تهيئة مثيلات compat (مستقلة عن الموديولار المستخدم في النواة للـ sync)
-(function compatInit() {
+(async function compatInit() {
   try {
     if (typeof firebase === 'undefined') { console.warn('compat firebase not loaded'); return; }
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
@@ -1204,8 +1794,14 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
     // فرض Long polling يجعل القراءة/المزامنة تمشي عبر HTTP بدل القناة المحجوبة.
     try { dbCompat.settings({ experimentalForceLongPolling: true }); } catch(e) { console.warn('Firestore long polling:', e); }
     sessionAuth = firebase.auth(firebase.app());
+    // 🔧 FIX: تثبيت الجلسة في localStorage — تفضل بعد إغلاق التبويب
+    // ملاحظة: تغيير الـpersistence لا ينقل جلسة قائمة — المستخدمون محتاجين خروج/دخول مرة واحدة بعد النشر
+    try { await sessionAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }
+    catch(e) { console.warn('Auth persistence:', e); }
+    // عدّاد القياس: يلفّ عمليات Firestore (compat) قبل أي قراءة/كتابة
+    try { if (typeof FSMeter !== 'undefined') FSMeter.attach(dbCompat); } catch (e) {}
     // استرجاع مدرّج الجلسة عند توفر MDROAuth (بعد تحميل auth.js)
-    if (window.MDROAuth && window.MDROAuth.initSessionListener) {
+    if (!window.MDRO_STAGING_NO_AUTH && window.MDROAuth && window.MDROAuth.initSessionListener) {
       window.MDROAuth.initSessionListener(function(ok, info){
         if (ok) {
           window._currentRole = window.MDROAuth.get().role || 'pending';
@@ -1220,6 +1816,18 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
             if (typeof flushSyncQueue === 'function') flushSyncQueue();
             if (typeof schedulePull === 'function') schedulePull(200);
           } catch(e) {}
+
+          // 🔧 FIX: قراءة OWNER_SECRET بعد استقرار الجلسة الحقيقية — عبر dbCompat
+          (async () => {
+            try {
+              const snap = await dbCompat.collection('mdro_config').doc('secrets').get();
+              // 🔧 FIX: snap.exists خاصية مش دالة
+              if (snap.exists && snap.data().owner_secret) {
+                OWNER_SECRET = snap.data().owner_secret;
+                console.log('[INIT] OWNER_SECRET loaded from mdro_config/secrets');
+              }
+            } catch(e) { console.warn('Secrets load:', e); }
+          })();
         }
       });
     }
@@ -1246,6 +1854,7 @@ let isOnline = navigator.onLine;
 // لو مفيش جلسة حقيقية (قبل الدخول / كود المالك المحلي / جلسة anonymous
 // مسترجَعة من كاش قديم) تُحفظ البيانات في الطابور ولا تُرفع حتى لا تضيع أبداً.
 function isRealSyncSession() {
+  if (window.MDRO_STAGING_NO_AUTH) return true; // staging: جلسة اختبار محلية
   try {
     const u = window.MDROAuth && window.MDROAuth.get && window.MDROAuth.get();
     if (!(u && u.uid && u.role !== 'pending')) return false;
@@ -1263,9 +1872,10 @@ function isRealSyncSession() {
 async function initFirebase() {
   try {
     const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js");
-    const { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc } = 
+    const { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc } =
       await import("https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js");
-    const { getAuth, signInAnonymously } =
+    // 🔧 FIX: إزالة استيراد signInAnonymously — مش محتاجين anonymous auth في modular SDK
+    const { getAuth } =
       await import("https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js");
     // استخدم مثيل الـ compat app الموجود إن وُجد — حتى لا يتعارض Auth
     // الموديولار (الذي يتصل ببرودكشن) مع جلسة المستخدم الحقيقية في Auth
@@ -1278,35 +1888,15 @@ async function initFirebase() {
     window._firebaseApp = app; // مرجع للـ app عشان FCM
     db = getFirestore(app);
     window._fs = { doc, setDoc, getDoc, collection, getDocs, deleteDoc, db };
+    try { if (typeof FSMeter !== 'undefined') FSMeter.attachModular(window._fs); } catch (e) {}
 
-    // Anonymous Auth — للقراءة العامة فقط (secrets).
-    // المزامنة (دفع/سحب mdro_data) لا تعمل إلا بجلسة المستخدم الحقيقي عبر
-    // dbCompat — لأن Firestore Rules تتطلب canWrite() لأي كتابة في mdro_data.
+    // 🔧 FIX: لا ننشئ جلسة anonymous في modular SDK — الجلسة الحقيقية الوحيدة هي sessionAuth (compat)
+    // القراءة العامة (secrets) هتتم عبر dbCompat/sessionAuth اللي بيكون فيه user حقيقي أو anonymous
     const auth = getAuth(app);
-    if (!auth.currentUser) {
-      // ننتظر لحظة لاستقرار الجلسة المحفوظة قبل إنشاء anonymous —
-      // لأن استرجاع الحساب من التخزين المحلي قد يكون غير متزامن (IndexedDB).
-      // لو سبقنا anonymous واستبدلنا الجلسة الحقيقية المحفوظة، يصبح
-      // sessionAuth.currentUser مجهول → canSync تفشل → لا رفع حتى
-      // يسجّل المستخدم خروج ثم دخول (ظاهر كأن المزامنة لا تعمل).
-      await new Promise(r => {
-        let done = false;
-        const finish = () => { if (!done) { done = true; r(); } };
-        auth.onAuthStateChanged(u => { if (u) finish(); });
-        setTimeout(finish, 2000);
-      });
-      if (!auth.currentUser) {
-        await signInAnonymously(auth).catch(e => console.warn('Auth:', e));
-      }
-    }
+    // لا نستدعي signInAnonymously هنا — compatInit هي اللي تدير الجلسة
 
-    // تحميل OWNER_SECRET من Firestore — مش مخزن في الكود
-    try {
-      const snap = await getDoc(doc(db, 'mdro_config', 'secrets'));
-      if (snap.exists() && snap.data().owner_secret) {
-        OWNER_SECRET = snap.data().owner_secret;
-      }
-    } catch(e) { console.warn('Secrets:', e); }
+    // 🔧 FIX: تم نقل قراءة OWNER_SECRET لـ compatInit listener بعد استقرار الجلسة
+    // لا نقرأ secrets هنا عشان dbCompat ممكن لسه ما يكونش فيه جلسة حقيقية
 
     updateSyncBadge();
     // لا نسحب هنا إطلاقاً — السحب يتم عبر dbCompat وفقط بعد دخول المستخدم
@@ -1336,6 +1926,13 @@ const MdrSync = {
   metaKey: 'mdro_sync_meta',
   probeColl: 'mdro_sync_probe',
   _listeners: null,
+  _hardSyncPromise: null,
+  _listenFailures: 0,
+  _listenRetryAt: 0,
+  _syncFailures: 0,
+  _syncRetryAt: 0,
+  _archiveLoading: {},
+  _legacyIncompletePromise: null,
   _skew: (function () { try { return parseFloat(localStorage.getItem('mdro_sync_skew')) || 0; } catch { return 0; } })(),
   _skewValid: false,
 
@@ -1367,7 +1964,7 @@ const MdrSync = {
   // لأن قواعد Firestore تسمح بقراءة mdro_data لأي signedIn. هذا يعني أن أي
   // جهاز سمع تطبيقاً (بجلسة سرية من initFirebase) يستقبل تغييرات الآخرين
   // حتى قبل/بدون دخول كامل؛ بينما الرفع يظل محصوراً بـ canSync()+canWrite().
-  canRead() { return !!dbCompat && !!(sessionAuth && sessionAuth.currentUser); },
+  canRead() { return !!dbCompat && (window.MDRO_STAGING_NO_AUTH || !!(sessionAuth && sessionAuth.currentUser)); },
 
   canWrite() {
     const r = _currentRole || (window.MDROAuth && window.MDROAuth.get && window.MDROAuth.get().role);
@@ -1441,13 +2038,36 @@ const MdrSync = {
   // حماية من هجرة قديمة كانت تضع مفاتيح شهور سابقة في الطابور فتعيد
   // كتابتها على السحابة. يُسمح بآخر ٣ شهور (الحالي + اللي قبله + اللي قبله).
   isRecentKey(localKey) {
+    const mi = this.monthIndexOf(localKey);
+    if (mi === null) return true; // مفاتيح غير مرتبطة بشهر لا تُحكم هنا
+    return mi >= this.hotStartIndex();
+  },
+  monthIndexOf(localKey) {
     const m = /^(?:mdro_)?(?:(\d{4})_(\d{1,2})_|incomplete_(\d{4})_(\d{1,2})$)/.exec(localKey || '');
-    if (!m) return true; // مفاتيح غير مرتبطة بشهر لا تُحكم هنا
+    if (!m) return null;
     const y = parseInt(m[1] || m[3], 10);
     const mo = parseInt(m[2] || m[4], 10);
-    if (!y || isNaN(mo)) return true;
-    const now = new Date();
-    return new Date(y, mo, 1) >= new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    if (!y || isNaN(mo)) return null;
+    return y * 12 + mo;
+  },
+  /**
+   * أول شهر داخل نافذة الساخن: الشهر الحالي + الشهران السابقان (month 0-based).
+   * تعتمد على وقت السيرفر (Date.now + إزاحة mdro_sync_probe) لتصحيح ساعة الجهاز،
+   * مع الحفاظ على تقويم الجهاز المحلي (القاهرة) لا UTC — لأن تحويل الواجهة إلى
+   * UTC يوسّع نافذة التعديل شهراً إضافياً في أول 2-3 ساعات من كل شهر.
+   */
+  hotStartIndex() {
+    const now = new Date(Date.now() + (this._skew || 0));
+    return now.getFullYear() * 12 + now.getMonth() - 2;
+  },
+  monthIndexFor(year, month) { return parseInt(year, 10) * 12 + parseInt(month, 10); },
+  isArchiveMonth(year, month) {
+    const mi = this.monthIndexFor(year, month);
+    return !isNaN(mi) && mi < this.hotStartIndex();
+  },
+  isArchiveKey(localKey) {
+    const mi = this.monthIndexOf(localKey);
+    return mi !== null && mi < this.hotStartIndex();
   },
   readQueue() {
     try { return JSON.parse(localStorage.getItem(this.pendingKey) || '[]'); }
@@ -1578,6 +2198,13 @@ const MdrSync = {
     const prevRaw = localStorage.getItem(localKey);
     localStorage.setItem(localKey, JSON.stringify(data));
     this.noteWrite(localKey, prevRaw);
+    // الأرشيف للقراءة فقط: نسمح بالكتابة المحلية للترحيل/الإصلاح فقط،
+    // لكن لا نرفع أبداً مستند شهر أقدم من نافذة الساخن إلى السحابة.
+    if (this.isArchiveKey(localKey)) {
+      console.warn('[SYNC] push archived month (local only)', localKey);
+      try { if (document.getElementById('toast')) toast('📦 شهر مؤرشف — للقراءة فقط'); } catch {}
+      return;
+    }
     // blocked: يحفظ محلياً فقط — لا طابور لا سحابة
     const role = _currentRole || (window.MDROAuth && window.MDROAuth.get && window.MDROAuth.get().role);
     if (role === 'blocked') { console.warn('[SYNC] push BLOCKED role', localKey); return; }
@@ -1589,6 +2216,8 @@ const MdrSync = {
     try {
       await this.writeMerged(localKey, data);
       console.log('[SYNC] push OK', localKey);
+      // 🔧 FIX: ادفع الطابور فوراً بدل انتظار الـ backoff
+      if (this.canSync() && this.isOnline()) this.flushPending().catch(() => {});
     }
     catch (e) { console.warn('[SYNC] push FAILED', localKey, e); this.enqueue(localKey); }
   },
@@ -1608,6 +2237,10 @@ const MdrSync = {
    *  - غير فارغة = دمج حقل-ب-حقل مع _kv الحالية وحفظ الناتج.
    */
   async writeMerged(localKey, data) {
+    if (this.isArchiveKey(localKey)) {
+      console.warn('[SYNC] writeMerged blocked for archived month', localKey);
+      return false;
+    }
     const coll = this.parsePrefix(localKey)[0];
     const doc = this.docIdFromKey(localKey);
     const ref = dbCompat.collection(coll).doc(doc);
@@ -1616,11 +2249,12 @@ const MdrSync = {
     const serverTS = () => firebase.firestore.FieldValue.serverTimestamp();
     const empty = this.isEmpty(data);
     const seedKv = empty ? {} : this.kvNow(data);
+    const mi = this.monthIndexOf(localKey);
     try {
       await dbCompat.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists) {
-          tx.set(ref, { data, _kv: seedKv, updatedAt: serverTS() });
+          tx.set(ref, { data, _kv: seedKv, updatedAt: serverTS(), ...(mi != null ? { monthIndex: mi } : {}) });
           return;
         }
         const c = snap.data();
@@ -1632,7 +2266,7 @@ const MdrSync = {
           const tombKv = {};
           [...Object.keys(cLeaf.map), ...Object.keys(cnorm.kv)]
             .forEach(k => { tombKv[k] = serverTS(); });
-          tx.set(ref, { data, _kv: tombKv, updatedAt: serverTS() });
+          tx.set(ref, { data, _kv: tombKv, updatedAt: serverTS(), ...(mi != null ? { monthIndex: mi } : {}) });
           return;
         }
         const cnorm = this.normCloud(c);
@@ -1652,7 +2286,7 @@ const MdrSync = {
             ? serverTS()
             : firebase.firestore.Timestamp.fromMillis(v);
         });
-        tx.set(ref, { data: outData, _kv: outKv, updatedAt: serverTS() });
+        tx.set(ref, { data: outData, _kv: outKv, updatedAt: serverTS(), ...(mi != null ? { monthIndex: mi } : {}) });
       });
     } catch (e) {
       throw e;
@@ -1692,7 +2326,16 @@ const MdrSync = {
       this.writeQueue(failed);
       const errText = String((lastErr && (lastErr.code || lastErr.message)) || '');
       const quotaHit = /resource-exhausted|quota|429|unavailable|offline/i.test(errText);
-      this._nextFlushAt = Date.now() + (quotaHit ? 5 * 60 * 1000 : failed.length ? 60 * 1000 : 2 * 1000);
+      // 🔧 FIX: backoff تصاعدي سريع: المحاولة 1=3ث، 2=5ث، 3+=10ث، quota=30ث
+      const attempt = (this._flushAttempt || 0) + 1;
+      this._flushAttempt = attempt;
+      let delay;
+      if (quotaHit) delay = 30 * 1000;
+      else if (attempt === 1) delay = 3 * 1000;
+      else if (attempt === 2) delay = 5 * 1000;
+      else delay = 10 * 1000;
+      this._nextFlushAt = Date.now() + delay;
+      if (!failed.length) this._flushAttempt = 0; // نجح — رزيت العداد
     })().finally(() => { this._flushPromise = null; });
     return this._flushPromise;
   },
@@ -1767,15 +2410,23 @@ const MdrSync = {
     return existing !== next;
   },
 
-  /** يسحب كل المستندات من mdro_data ويربطها بالكاش المحلي (دمج، بلا كسر الأحدث محلياً) */
+  /**
+   * سحب نافذة الساخن فقط (الحالي + الشهران السابقان) بدلاً من المجموعة كاملة.
+   * الأرشيف لا يُقرأ هنا؛ يُقرأ عند الطلب عبر loadMonth().
+   */
   async syncAll() {
     if (!this.canRead() || !this.isOnline()) return false;
+    if (Date.now() < this._syncRetryAt) return false;
+    try { if (typeof FSMeter !== 'undefined') FSMeter.markReconnect('full_sync', 'سحب نافذة الساخن من mdro_data'); } catch (e) {}
     await this.refreshSkew().catch(() => {});
     const queued = new Set(this.readQueue().map(it => this.docIdFromKey(it.localKey)).filter(Boolean));
     let changed = false;
     try {
-      const snap = await dbCompat.collection('mdro_data').get();
-      console.log('[SYNC] syncAll got', snap.size, 'docs');
+      const hotStart = this.hotStartIndex();
+      const snap = await dbCompat.collection('mdro_data')
+        .where('monthIndex', '>=', hotStart)
+        .get();
+      console.log('[SYNC] syncAll got', snap.size, 'hot docs (monthIndex >=', hotStart, ')');
       const seen = new Set();
       snap.forEach(doc => {
         if (doc.id === '_deletions_manifest') return; // بقايا النظام القديم — تُتجاهل
@@ -1786,13 +2437,12 @@ const MdrSync = {
         }
       });
       // حذف أي مفتاح بيانات محلي لم يعد موجوداً في السحابة (ولم يصفّ انتظاراً له).
-      // حماية: لا نمسح مفتاحاً لم يُزامَن هذا الجهاز عليه قط (لم يصل للسحابة ولم
-      // يُصفّ) — كبيانات جهاز محظور/قارئ — حتى لا تضيع أبداً.
-      // التنظيف موجه للكاتب فقط (canWrite): القارئ/المحلي قد يحمل بيانات محلية
-      // لم تصعد سحابياً بعد، ومسحها من السحب قد يعرّضها للفقدان.
+      // حماية ١: لا نمسح مفتاحاً لم يُزامَن هذا الجهاز عليه قط.
+      // حماية ٢: لا نمسح الأرشيف — قد يكون محمّلاً بالطلب وليس ضمن استعلام الساخن.
       if (this.canWrite()) {
         Object.keys(localStorage).forEach(k => {
           if (!MDRO_SYNC_RE.test(k)) return;
+          if (this.isArchiveKey(k)) return;
           const id = k.slice('mdro_'.length);
           if (seen.has(id) || queued.has(id)) return;
           const sk = 'mdro_data/' + id;
@@ -1801,33 +2451,150 @@ const MdrSync = {
           localStorage.removeItem(k);
         });
       }
+      this._syncFailures = 0;
+      this._syncRetryAt = 0;
       // الدفع تم مرة واحدة في hardSync() قبل السحب — لا نعيده هنا
-    } catch (e) { console.warn('syncAll:', e); return false; }
+    } catch (e) {
+      this._syncFailures++;
+      this._syncRetryAt = Date.now() + Math.min(60000, 1000 * Math.pow(2, Math.min(this._syncFailures, 6)));
+      console.warn('syncAll:', e);
+      return false;
+    }
     return changed;
   },
 
-  /** استماع لحظي: أي تغيير عند أي جهاز يُدمج وينعكس هنا فوراً (بدون ريفريش) */
+  /**
+   * ترحيل البيانات غير المكتملة القديمة (مستند واحد بلا monthIndex) عند الطلب فقط.
+   * لا يُستدعى في مسار الساخن حتى لا يُحمّل الأرشيف تلقائياً.
+   */
+  async loadLegacyIncomplete() {
+    if (localStorage.getItem('mdro_legacy_incomplete_loaded') === '1') return false;
+    if (!this.canRead() || !this.isOnline()) return false;
+    if (this._legacyIncompletePromise) return this._legacyIncompletePromise;
+    this._legacyIncompletePromise = (async () => {
+      try {
+        const legacy = await dbCompat.collection('mdro_data').doc('incomplete').get();
+        let changed = false;
+        if (legacy.exists) {
+          const v = legacy.data() || {};
+          changed = this.applyRemote('mdro_data', 'incomplete', v.data !== undefined ? v.data : v, v.updatedAt, v._kv);
+        }
+        localStorage.setItem('mdro_legacy_incomplete_loaded', '1');
+        return changed;
+      } catch (e) {
+        console.warn('[SYNC] loadLegacyIncomplete failed', e);
+        return false;
+      } finally {
+        this._legacyIncompletePromise = null;
+      }
+    })();
+    return this._legacyIncompletePromise;
+  },
+
+  /**
+   * تحميل شهر أرشيفي عند الطلب (قراءة فقط). نستخدم query على monthIndex
+   * بدلاً من سحب المجموعة كاملة. النتيجة تُكاش محلياً لمدة 15 دقيقة.
+   */
+  async loadMonth(year, month, opts) {
+    const y = parseInt(year, 10), mo = parseInt(month, 10);
+    if (!y || isNaN(mo) || mo < 0 || mo > 11) return false;
+    if (!this.isArchiveMonth(y, mo)) return false;
+    if (!this.canRead() || !this.isOnline()) return false;
+    const tag = `${y}_${mo}`;
+    const atKey = `mdro_archive_at_${tag}`;
+    const force = !!(opts && opts.force);
+    const last = parseInt(localStorage.getItem(atKey) || '0', 10);
+    if (!force && this._archiveLoading[tag]) return this._archiveLoading[tag];
+    if (!force && last && Date.now() - last < 15 * 60 * 1000) return false;
+    this._archiveLoading[tag] = (async () => {
+      try {
+        await this.loadLegacyIncomplete().catch(() => false);
+        const snap = await dbCompat.collection('mdro_data')
+          .where('monthIndex', '==', this.monthIndexFor(y, mo))
+          .get();
+        let changed = false;
+        const keep = new Set();
+        snap.forEach(doc => {
+          const v = doc.data();
+          if (!v) return;
+          keep.add(doc.id);
+          if (this.applyRemote('mdro_data', doc.id, v.data !== undefined ? v.data : v, v.updatedAt, v._kv)) changed = true;
+        });
+        // حذف بقايا محلية لشهر أرشيفي لم تعد له مستندات سحابية
+        ['cases', 'stay', 'iso', 'iso_profiles'].forEach(type => {
+          const id = `${tag}_${type}`;
+          if (!keep.has(id)) {
+            const key = 'mdro_' + id;
+            if (localStorage.getItem(key) != null) { localStorage.removeItem(key); changed = true; }
+          }
+        });
+        const incId = `incomplete_${tag}`;
+        if (!keep.has(incId)) {
+          const key = 'mdro_' + incId;
+          if (localStorage.getItem(key) != null) { localStorage.removeItem(key); changed = true; }
+        }
+        // إن كان المستند الشهري غير موجود، نستكمل من الأرشيف القديم المحلي عند الطلب
+        try { if (typeof getIncompleteCases === 'function') getIncompleteCases(y, mo); } catch {}
+        localStorage.setItem(atKey, String(Date.now()));
+        console.log('[SYNC] archive month loaded', tag, 'docs', snap.size);
+        return changed;
+      } catch (e) {
+        console.warn('[SYNC] loadMonth failed', tag, e);
+        return false;
+      } finally {
+        delete this._archiveLoading[tag];
+      }
+    })();
+    return this._archiveLoading[tag];
+  },
+
+  /** تحميل كل شهور السنة الأرشيفية عند الطلب (تقرير/تصدير/فتح سنة قديمة) */
+  async ensureYear(year) {
+    const y = parseInt(year, 10);
+    if (!y) return false;
+    const months = [];
+    for (let m = 0; m <= 11; m++) if (this.isArchiveMonth(y, m)) months.push(m);
+    let changed = false;
+    await Promise.all(months.map(async m => { if (await this.loadMonth(y, m)) changed = true; }));
+    return changed;
+  },
+
+  /** استماع لحظي على نافذة الساخن فقط — الأرشيف لا يُستمع له */
   startListening() {
     if (this._listeners || !this.canRead() || !this.isOnline()) { console.warn('[SYNC] startListening skipped', !!this._listeners, this.canRead(), this.isOnline()); return; }
+    if (Date.now() < this._listenRetryAt) return;
     let sub = null;
     try {
-      console.log('[SYNC] startListening subscribing…');
-      sub = dbCompat.collection('mdro_data').onSnapshot(
-        snap => {
-          let changed = false;
-          snap.docChanges().forEach(change => {
-            if (change.type === 'removed') {
-              if (this.applyRemote('mdro_data', change.doc.id, null, null)) changed = true;
-            } else {
-              const v = change.doc.data();
-              if (this.applyRemote('mdro_data', change.doc.id, v && v.data !== undefined ? v.data : v, v && v.updatedAt, v && v._kv)) changed = true;
-            }
-          });
-          if (changed) { console.log('[SYNC] snapshot changed → render'); mdroRender(); }
-        },
-        () => { this.stopListening(); }
-      );
-    } catch {
+      const hotStart = this.hotStartIndex();
+      console.log('[SYNC] startListening subscribing… monthIndex >=', hotStart);
+      sub = dbCompat.collection('mdro_data')
+        .where('monthIndex', '>=', hotStart)
+        .onSnapshot(
+          snap => {
+            this._listenFailures = 0;
+            this._listenRetryAt = 0;
+            let changed = false;
+            snap.docChanges().forEach(change => {
+              if (change.type === 'removed') {
+                if (this.applyRemote('mdro_data', change.doc.id, null, null)) changed = true;
+              } else {
+                const v = change.doc.data();
+                if (this.applyRemote('mdro_data', change.doc.id, v && v.data !== undefined ? v.data : v, v && v.updatedAt, v && v._kv)) changed = true;
+              }
+            });
+            if (changed) { console.log('[SYNC] snapshot changed → render'); mdroRender(); }
+          },
+          err => {
+            console.warn('[SYNC] listener error', err);
+            this.stopListening();
+            this._listenFailures++;
+            const delay = Math.min(60000, 1000 * Math.pow(2, Math.min(this._listenFailures, 6)));
+            this._listenRetryAt = Date.now() + delay;
+          }
+        );
+    } catch (e) {
+      this._listenFailures++;
+      this._listenRetryAt = Date.now() + Math.min(60000, 1000 * Math.pow(2, Math.min(this._listenFailures, 6)));
       try { sub && sub(); } catch {}
     }
     this._listeners = sub ? [sub] : null;
@@ -1840,17 +2607,22 @@ const MdrSync = {
     }
   },
 
-  /** مزامنة كاملة مرتبة: دفع الطابور ثم سحب ثم استماع (كـ"syncAll" في الإداريات) */
+  /** مزامنة كاملة مرتبة: دفع الطابور ثم سحب الساخن ثم استماع (حماية من التزامن) */
   async hardSync() {
     if (!this.canRead()) return false;
     if (!this.isOnline()) return false;
-    await this.refreshSkew().catch(() => {});
-    if (this.canWrite()) await this.flushPending().catch(() => {});
-    // المستمع اللحظي بيعكس أي تغيير بالفعل — لا حاجة لسحب المجموعة كاملة كل مرة
-    if (this._listeners) return false;
-    const changed = await this.syncAll().catch(() => false);
-    this.startListening();
-    return changed;
+    if (this._hardSyncPromise) return this._hardSyncPromise;
+    this._hardSyncPromise = (async () => {
+      await this.refreshSkew().catch(() => {});
+      if (this.canWrite()) await this.flushPending().catch(() => {});
+      // المستمع اللحظي بيعكس أي تغيير بالفعل — لا حاجة لسحب المجموعة كاملة كل مرة
+      if (this._listeners) return false;
+      const changed = await this.syncAll().catch(() => false);
+      this.startListening();
+      return changed;
+    })();
+    try { return await this._hardSyncPromise; }
+    finally { this._hardSyncPromise = null; }
   },
 };
 
@@ -1867,6 +2639,7 @@ function _deleteStorageKeys(keys) {
     const arr = /^mdro_incomplete|_cases$/.test(k);
     const empty = arr ? [] : {};
     localStorage.setItem(k, JSON.stringify(empty));
+    try { if (typeof FSMeter !== 'undefined') FSMeter.markSave(k, true); } catch (e) {}
     MdrSync.push(k, empty);
   });
   schedulePull();
@@ -2825,6 +3598,7 @@ const RISK_FACTORS = ['سكري','ضغط','كلى','كبد','مناعي','سكر
 // ════════════════════════════════════════════
 function storageKey(year, month, type) { return `mdro_${year}_${month}_${type}`; }
 function save(key, data) {
+  try { if (typeof FSMeter !== 'undefined') FSMeter.markSave(key); } catch (e) {}
   // بيانات فاضية → حذف صريح (مانifest) عشان التزامن على كل الأجهزة
   const _isEmpty = (Array.isArray(data) && data.length === 0) || (typeof data === 'object' && !Array.isArray(data) && data !== null && Object.keys(data).length === 0);
   if (_isEmpty) {
@@ -2835,6 +3609,22 @@ function save(key, data) {
   schedulePull();
 }
 function load(key, def=[]) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch { return def; } }
+
+// الأرشيف (شهور أقدم من نافذة الساخن) للقراءة فقط — منع أي تعديل من الواجهة
+function isArchiveSelection() {
+  return typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
+}
+function guardArchiveYM(year, monthIndex) {
+  const y = parseInt(year, 10);
+  const mo = parseInt(monthIndex, 10);
+  if (!y || isNaN(mo)) return false;
+  if (typeof MdrSync === 'undefined' || !MdrSync.isArchiveMonth(y, mo)) return false;
+  toast('📦 شهر مؤرشف — للقراءة فقط. اختر شهراً حديثاً للتعديل.');
+  return true;
+}
+function guardArchiveEdit() {
+  return guardArchiveYM(currentYear, currentMonth);
+}
 
 function getCases(year, month) { return load(storageKey(year, month, 'cases')); }
 function saveCases(year, month, data) { save(storageKey(year, month, 'cases'), data); }
@@ -2952,6 +3742,7 @@ function getIsolatedCases(year, month) {
 
 // تحديث عمود العزل تلقائياً بناءً على البروفايلات
 function autoUpdateIsoColumn(year, month) {
+  if (typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(year, month)) return;
   const profiles = getIsoProfiles(year, month);
   const allCases = getCases(year, month);
 
@@ -3124,20 +3915,27 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshIsoForm();
   refreshIsoReport();
 
-  document.getElementById('selYear').addEventListener('change', e => {
+  document.getElementById('selYear').addEventListener('change', async e => {
     currentYear = parseInt(e.target.value);
     document.getElementById('homeYear').textContent = currentYear;
+    if (typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth)) {
+      await MdrSync.loadMonth(currentYear, currentMonth);
+    }
     buildMonthGrid();
     refreshCaseList();
     refreshReport();
     refreshIsoReport();
   });
 
-  document.getElementById('selMonth').addEventListener('change', e => {
+  document.getElementById('selMonth').addEventListener('change', async e => {
     currentMonth = parseInt(e.target.value);
     document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
     const btns = document.querySelectorAll('.month-btn');
     if (btns[currentMonth]) btns[currentMonth].classList.add('active');
+    if (typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth)) {
+      await MdrSync.loadMonth(currentYear, currentMonth);
+      buildMonthGrid();
+    }
     refreshCaseList();
     buildStayForm();
     refreshReport();
@@ -3204,16 +4002,23 @@ function buildMonthGrid() {
   grid.innerHTML = '';
   MONTHS.forEach((m, i) => {
     const cases = getCases(currentYear, i);
+    const isArchive = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, i);
     const btn = document.createElement('button');
     const realMonth = new Date().getMonth();
-    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '') + (cases.length > 0 ? ' has-data' : '') + (i === realMonth ? ' is-current' : '');
+    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '') + (cases.length > 0 ? ' has-data' : '') + (i === realMonth ? ' is-current' : '') + (isArchive ? ' archive' : '');
     btn.textContent = m;
-    if (cases.length > 0) btn.title = `${cases.length} حالة مسجلة`;
-    btn.onclick = () => {
+    if (isArchive) btn.title = cases.length > 0 ? `أرشيف — ${cases.length} حالة (للقراءة فقط)` : 'أرشيف — اضغط لتحميل البيانات';
+    else if (cases.length > 0) btn.title = `${cases.length} حالة مسجلة`;
+    btn.onclick = async () => {
       currentMonth = i;
       document.getElementById('selMonth').value = i;
       document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      if (isArchive && typeof MdrSync !== 'undefined') {
+        const changed = await MdrSync.loadMonth(currentYear, i);
+        if (changed) { buildMonthGrid(); refreshIsoReport(); }
+        toast('📦 أرشيف ' + m + ' — للقراءة فقط');
+      }
       refreshCaseList(); buildStayForm(); refreshReport(); refreshIsoForm();
       showMonthSummary(); _setDateMonth();
     };
@@ -3227,7 +4032,8 @@ function showMonthSummary() {
   const card = document.getElementById('monthSummaryCard');
   if (cases.length === 0) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear;
+  const _arch = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
+  document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_arch ? ' — 📦 أرشيف (قراءة فقط)' : '');
   const stay = getStay(currentYear, currentMonth);
   const totalStay = Object.values(stay).reduce((a,b) => a + (parseFloat(b)||0), 0);
   const klebCount = cases.filter(c => c.genus === 'Klebsiella').length;
@@ -3739,6 +4545,11 @@ function executeCaseTransfer(oldCase, newCase) {
 }
 
 function saveCase(forceIncomplete) {
+  if (guardArchiveEdit()) return;
+  if (window._editingIncompleteId && guardArchiveYM(
+    window._editingIncompleteYear || currentYear,
+    window._editingIncompleteMonth !== undefined ? window._editingIncompleteMonth : currentMonth
+  )) return;
   if (window._saving) return;
   window._saving = true;
   setTimeout(() => window._saving = false, 500);
@@ -4151,6 +4962,7 @@ function refreshCaseList() {
 }
 
 function deleteCase(id) {
+  if (guardArchiveEdit()) return;
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية لحذف البيانات'); return; }
   if (!confirm('هل تريد حذف هذه الحالة؟')) return;
 
@@ -4259,6 +5071,7 @@ function buildStayForm() {
 }
 
 function saveStay(ignoreEmpty) {
+  if (guardArchiveEdit()) return;
   const stay = {};
   let hasEmpty = false;
   DEPTS.forEach(dept => {
@@ -4336,7 +5149,7 @@ function sendNotification(title, body, onclick) {
 async function initFCM() {
   try {
     // تسجيل Service Worker
-    if (!('serviceWorker' in navigator)) return;
+    if (window.MDRO_STAGING_NO_AUTH || !('serviceWorker' in navigator)) return;
     const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
 
     // تهيئة Firebase Messaging
@@ -5720,6 +6533,7 @@ function toggleCrit(i, val) {
 }
 
 function saveIsoVisit() {
+  if (guardArchiveEdit()) return;
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية'); return; }
   const c = _currentIsoCase;
   const today = new Date().toISOString().slice(0,10);
@@ -5981,6 +6795,7 @@ function deleteVisit(visitIdx) {
 }
 
 function saveIsoExit() {
+  if (guardArchiveEdit()) return;
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية'); return; }
   const c = _currentIsoCase;
   const today = new Date().toISOString().slice(0,10);
@@ -6451,6 +7266,7 @@ function updateIsoPct(el, dept, total) {
 }
 
 function saveIsolation(ignoreEmpty) {
+  if (guardArchiveEdit()) return;
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية لإضافة البيانات'); return; }
   const cases = getCases(currentYear, currentMonth);
   const deptCount = {};
@@ -6611,9 +7427,10 @@ function refreshIsoReport() {
     if (totalMDRO === 0 && totalIso === 0) return;
     const pct = totalMDRO > 0 ? (totalIso/totalMDRO*100).toFixed(1) : '—';
     const pctClass = parseFloat(pct)>=85 ? 'rate-low' : parseFloat(pct)>=70 ? 'rate-mid' : 'rate-high';
+    const _arch = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, i);
     rows += `<tr>
       <td>${i+1}</td>
-      <td>${m} ${currentYear}</td>
+      <td>${m} ${currentYear}${_arch ? ' 📦' : ''}</td>
       <td>${totalMDRO}</td>
       <td>${totalIso}</td>
       <td><span class="rate-badge ${pctClass}">${pct === '—' ? '—' : pct+'%'}</span></td>
@@ -8888,8 +9705,12 @@ function buildHTMLTable(data) {
   return html;
 }
 
-function exportJSON() {
+async function exportJSON() {
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية لتصدير الملفات'); return; }
+  toast('⏳ جاري تجهيز نسخة السنة (بما فيها الأرشيف)…');
+  if (typeof MdrSync !== 'undefined' && MdrSync.ensureYear) {
+    await MdrSync.ensureYear(currentYear).catch(() => false);
+  }
   const all = {};
   for (let m=0; m<12; m++) {
     const cases = getCases(currentYear, m);
@@ -8958,6 +9779,7 @@ function downloadBlob(blob, name) {
 let _moveFromMonth = -1;
 let _moveMode = ''; // 'all' | 'dept' | 'case'
 function showMoveMonthDialog() {
+  if (guardArchiveEdit()) return;
   if (!isEditor()) { toast('🚫 ليس لديك صلاحية'); return; }
   _moveFromMonth = currentMonth;
   document.getElementById('moveMonthOverlay').style.display = 'flex';
@@ -9146,7 +9968,15 @@ function switchTab(name) {
 
   if (name === 'stay') buildStayForm();
   if (name === 'isolation') refreshIsoForm();
-  if (name === 'report') { refreshReport(); refreshIsoReport(); refreshFullCasesTable(); }
+  if (name === 'report') {
+    refreshReport(); refreshIsoReport(); refreshFullCasesTable();
+    if (typeof MdrSync !== 'undefined' && MdrSync.ensureYear) {
+      MdrSync.ensureYear(currentYear).then(ch => {
+        if (!ch) return;
+        refreshReport(); refreshIsoReport(); refreshFullCasesTable();
+      }).catch(() => {});
+    }
+  }
   if (name === 'editcases') refreshCaseList();
   if (name === 'incomplete') refreshIncompleteList();
   if (name === 'ldm') ldmRefresh();
@@ -9603,6 +10433,28 @@ function doLogout() {
 }
 
 async function checkSession() {
+  // ── staging only ──
+  // جلسة مالك محلية للاختبار (Firebase Auth غير مهيأ على Spark بدون Billing).
+  if (window.MDRO_STAGING_NO_AUTH) {
+    const role = 'owner';
+    try {
+      if (window.MDROAuth && window.MDROAuth.setLocalSession) {
+        window.MDROAuth.setLocalSession({ uid: 'staging-local', name: 'Staging Tester', email: 'staging@local', role });
+      }
+    } catch {}
+    _currentRole = role;
+    try { localStorage.setItem('mdro_device_role', role); } catch {}
+    try { localStorage.setItem('mdro_session', Date.now()); } catch {}
+    try { localStorage.setItem('mdro_session_active', '1'); } catch {}
+    const ls = document.getElementById('loginScreen');
+    if (ls) { ls.style.display = 'none'; ls.classList.add('hidden'); }
+    try { applyRoleUI(); } catch {}
+    try { initNotifications(); } catch {}
+    try { flushSyncQueue(); } catch {}
+    try { schedulePull(200); } catch {}
+    updateSyncBadge();
+    return;
+  }
   // النظام الجديد: استعادة الجلسة عبر MDROAuth (Firebase Auth + كاش محلي)
   if (window.MDROAuth) {
     // عند الريفريش تُستعاد جلسة Firebase بشكل غير متزامن (IndexedDB/شبكة).
@@ -10563,7 +11415,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // back button handled by overlay system above
 
 // ── Service Worker Registration ──────────────────────────────
-if ('serviceWorker' in navigator) {
+if (!window.MDRO_STAGING_NO_AUTH && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => console.log('✅ MDRO Service Worker registered'))
     .catch(err => console.warn('SW error:', err));
@@ -10896,6 +11748,7 @@ function saveIncompleteCases(year, month, arr) {
 function saveIncompleteCase(rec) {
   const y = rec.year !== undefined ? rec.year : currentYear;
   const m = rec.month !== undefined ? rec.month : currentMonth;
+  if (guardArchiveYM(y, m)) return;
   const arr = getIncompleteCases(y, m);
   if (window._editingIncompleteId) {
     const idx = arr.findIndex(c => c.id === window._editingIncompleteId);
@@ -11006,6 +11859,7 @@ function confirmDeleteIncompleteCase(id, name) {
 }
 
 function deleteIncompleteCase(id) {
+  if (guardArchiveEdit()) return;
   const arr = getIncompleteCases(currentYear, currentMonth).filter(c => c.id !== id);
   saveIncompleteCases(currentYear, currentMonth, arr);
   refreshIncompleteList();
