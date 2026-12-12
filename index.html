@@ -3278,7 +3278,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* ── الموبايل: الفواصل التلاتة زي بعض بالظبط — فوق صندوق الشهور، بين الصندوقين، وتحت صندوق الملخص ── */
   @media (max-width: 500px) {
-    #tab-home {
+    /* .active مقصودة: من غيرها قاعدة الـ id بتغلب .tab-content{display:none} والتبويب يفضل ظاهر فوق الباقي */
+    #tab-home.active {
       margin-top: -16px;
       margin-bottom: -16px;
       height: calc(100dvh - 176.5px);
