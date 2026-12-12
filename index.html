@@ -3275,6 +3275,20 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     }
     [data-dark="1"] #monthSummaryCard .card-title .sum-edit-btn { min-height: 45px; }
   }
+
+  /* ── الموبايل: الفواصل التلاتة زي بعض بالظبط — فوق صندوق الشهور، بين الصندوقين، وتحت صندوق الملخص ── */
+  @media (max-width: 500px) {
+    #tab-home {
+      margin-top: -16px;
+      margin-bottom: -16px;
+      height: calc(100dvh - 176.5px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+    }
+    #tab-home > .card,
+    #tab-home > .year-bar + .card { margin-bottom: 0 !important; }
+  }
 </style>
 </head>
 <body>
