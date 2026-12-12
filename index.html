@@ -3029,16 +3029,15 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* ── زر القائمة: كنترول لوحده، مفصول بخط رفيع زي الديسكتوب ── */
   .nav .nav-fence {
-    position: sticky; inset-inline-end: 0;
+    position: sticky; right: -10px; top: 0; bottom: 0; left: auto; z-index: 4;
     display: flex; align-items: center;
-    align-self: stretch;
-    margin: 0;
-    padding: 0 0 0 20px;
+    flex: 0 0 auto; align-self: stretch;
+    margin: 0 -10px 0 0; padding: 0 10px;    /* ⁻١٠px تطلع لسان الشريط لحافة الشاشة، فالخط والقص على ٣٣٠ في الراحة وفي السكرول */
     background: inherit;
   }
   .nav .nav-fence::after {
     content: '';
-    position: absolute; left: 10px; top: 50%;
+    position: absolute; left: 0; top: 50%;
     transform: translateY(-50%);
     width: 1px; height: 26px;
     background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.22), rgba(255,255,255,0));
@@ -3061,6 +3060,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     display: flex; align-items: center; justify-content: center;
     line-height: 1;
   }
+
+  /* ── الشهور: مسافات أوسع بين الأزرار من الفراغ السفلي، من غير ما يطول الكارت ── */
+  #monthGrid { gap: 12px; margin-bottom: 2px; }
+
+  /* ── كارت الملخص: العنوان والخط والكروت تطلع لفوق ٧px، والارتفاع زي ما هو ── */
+  #monthSummaryCard { padding-top: 9px; padding-bottom: 9px; }
 
   /* نفس معالجة أزرار الشهور زي الديسكتوب: لمعة/إضاءة، قاعدة الأرشيف، والشهر المختار */
   /* ── لمعة/إضاءة على أزرار الأشهر: نفس اللون ونفس سُمك الحدود، بس الضوء أعلى الزر وعلى الحرف ── */
@@ -3202,6 +3207,29 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   /* الشهر الجاري: النقطة صفرا في الوضعين لحد ما يتقفل */
   .month-btn.is-current.has-data:not(.closed)::after { background: #f2c94c; }
   [data-dark="1"] .month-btn.is-current.has-data:not(.closed)::after { background: #f2c94c; }
+
+  /* ── زر تعديل الحالات جوه عنوان كارت الملخص (اختيار أ) ── */
+  #monthSummaryCard .card-title .sum-edit-btn {
+    margin-inline-start: auto;
+    flex: 0 0 auto;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    line-height: 1.15;
+    border-radius: 7px;
+    position: relative;
+    gap: 4px;
+    letter-spacing: 0;
+  }
+  /* مساحة اللمس ٤٤px من غير ما الشكل يكبر */
+  #monthSummaryCard .card-title .sum-edit-btn::after {
+    content: ''; position: absolute; inset: -11px -7px; border-radius: 10px;
+  }
+
+  /* ديسكتوب: نفس ارتفاع أزرار الشهور بالظبط (٤٧ في الفاتح، ٤٥ في الغامق — فرق الإطار) */
+  @media (min-width: 501px) {
+    #monthSummaryCard .card-title .sum-edit-btn { min-height: 47px; padding: 0 16px; font-size: 12px; line-height: 1; }
+    [data-dark="1"] #monthSummaryCard .card-title .sum-edit-btn { min-height: 45px; }
+  }
 </style>
 </head>
 <body>
@@ -3256,13 +3284,10 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   </div>
 
   <div class="card" id="monthSummaryCard" style="display:none">
-    <div class="card-title"><span class="icon">📋</span> ملخص: <span id="summaryMonthName"></span></div>
-    <div class="results-grid" id="summaryStats"></div>
-    <div class="btn-bar">
-      <button class="btn btn-primary" onclick="switchTab('entry')">➕ إضافة حالة</button>
-      <button class="btn btn-warn" onclick="switchTab('editcases')">✏️ تعديل الحالات</button>
-      <button class="btn btn-outline" onclick="switchTab('report')">📊 عرض التقرير</button>
+    <div class="card-title"><span class="icon">📋</span> ملخص: <span id="summaryMonthName"></span>
+      <button class="btn btn-warn sum-edit-btn" onclick="switchTab('editcases')">✏️ تعديل الحالات</button>
     </div>
+    <div class="results-grid" id="summaryStats"></div>
   </div>
 </div>
 
