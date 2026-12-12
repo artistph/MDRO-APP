@@ -2935,6 +2935,216 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   }
   .year-slot .yr-label { font-size: 11.5px; opacity: .7; }
 }
+
+@media (min-width: 501px) {
+  /* خانة السنة: إطار واضح في الوضعين */
+  .year-slot #selYear {
+    width: 88px !important; text-align: center;
+    background: #ffffff; border: 1px solid rgba(122,152,182,.55);
+    color: #12202e; border-radius: 9px; padding: 5px 6px 5px 22px;
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px rgba(21,45,70,.10);
+    -webkit-appearance: none; appearance: textfield;
+  }
+  [data-dark="1"] .year-slot #selYear {
+    background: rgba(255,255,255,.10); border-color: rgba(198,224,247,.55);
+    color: #eaf4ff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.35);
+  }
+  .year-slot #selYear::-webkit-inner-spin-button,
+  .year-slot #selYear::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+  /* أسهم السنة: جوّه إطار الخانة، صغيرة وواضحة */
+  .year-slot .yr-box { position: relative; display: inline-flex; align-items: center; }
+  .year-slot .yr-step {
+    position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .year-slot .yr-step button {
+    width: 16px; height: 11px; padding: 0; margin: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; line-height: 0;
+    background: transparent; border: 0; border-radius: 3px; color: #a67c14;
+  }
+  .year-slot .yr-step button svg { width: 8px; height: 8px; stroke: currentColor; stroke-width: 3.6; fill: none; }
+  .year-slot .yr-step button:hover { background: rgba(166,124,20,.16); color: #8a6410; }
+  [data-dark="1"] .year-slot .yr-step button { color: #f0c869; }
+  [data-dark="1"] .year-slot .yr-step button:hover { background: rgba(240,200,105,.20); }
+
+  /* الشهر المختار: الرفعة والإضاءة تحت الإطار الدهبي */
+  [data-dark="1"] .month-btn.active {
+    background: transparent !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.04) 36%, rgba(255,255,255,0) 70%) !important;
+    color: var(--accent2) !important;
+    border: 3px solid var(--accent2) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.34),
+                inset 0 -2px 0 rgba(0,0,0,.40),
+                0 0 0 3px rgba(232,184,75,.10),
+                0 4px 9px -2px rgba(0,0,0,.75),
+                0 2px 4px rgba(0,0,0,.45) !important;
+    font-weight: 800;
+  }
+  .month-btn.active {
+    background: transparent !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.35) 40%, rgba(255,255,255,0) 74%) !important;
+    color: #a67c14 !important;
+    border: 3px solid var(--accent2) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.98),
+                inset 0 -2px 0 rgba(0,0,0,.10),
+                0 0 0 3px rgba(232,184,75,.16),
+                0 3px 7px -2px rgba(21,45,70,.26),
+                0 1px 3px rgba(21,45,70,.14) !important;
+    font-weight: 800;
+  }
+
+  /* قاعدة: الشهر المؤرشف عليه علامة أرشيف بس — ممنوع أي نقطة حالة */
+  .month-btn.archive::after { display: none !important; content: none !important; }
+
+  /* كروت الملخص: أقصر شوية */
+  #monthSummaryCard .results-grid { gap: 10px; margin-bottom: 12px; }
+  #monthSummaryCard .stat-card { padding: 11px 13px; }
+  #monthSummaryCard .stat-card .val { font-size: 22px; margin-bottom: 3px; }
+}
+
+@media (max-width: 500px) {
+  /* أزرار الشهور: ٣٠px (حشو رأسي ٧px) بنفس المعالجة */
+  #monthGrid .month-btn { padding: 7px 6px; }
+
+  /* نفس معالجة أزرار الشهور زي الديسكتوب: لمعة/إضاءة، قاعدة الأرشيف، والشهر المختار */
+  /* ── لمعة/إضاءة على أزرار الأشهر: نفس اللون ونفس سُمك الحدود، بس الضوء أعلى الزر وعلى الحرف ── */
+  [data-dark="1"] .month-btn {
+    border-width: 1px !important;
+    border-color: rgba(198,224,247,.55) !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.055) 34%, rgba(255,255,255,0) 68%) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.42),
+                inset 0 -2px 0 rgba(0,0,0,.40),
+                0 4px 9px -2px rgba(0,0,0,.75),
+                0 2px 4px rgba(0,0,0,.45) !important;
+  }
+
+  /* نفس الرفعة في الوضع النهاري */
+  .month-btn {
+    border-width: 1px !important;
+    border-color: rgba(122,152,182,.42) !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.30) 40%, rgba(255,255,255,0) 74%) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.95),
+                inset 0 -2px 0 rgba(0,0,0,.09),
+                0 3px 7px -2px rgba(21,45,70,.26),
+                0 1px 3px rgba(21,45,70,.14) !important;
+  }
+
+  /* ── أزرار الأشهر: كل الشهور بنفس الإطار، الأرشيف عليه علامة، والمختار بس إطاره ذهبي تخين ── */
+  /* الأرشيف: نفس خلفية وإطار باقي الشهور بالظبط + علامة الأرشيف بس */
+  [data-dark="1"] .month-btn.archive {
+    background: #0f2540;
+    border-color: var(--border);
+    color: var(--text);
+  }
+  .month-btn.archive {
+    background: #edf2f7;
+    border-color: rgba(122,152,182,.42);
+    color: var(--text);
+  }
+  .month-btn.archive::before {
+    content: '' !important;
+    position: absolute !important;
+    top: 4px !important; right: 4px !important; left: auto !important;
+    width: 15px !important; height: 15px !important;
+    font-size: 0 !important;
+    background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNScgaGVpZ2h0PScxNScgdmlld0JveD0nMCAwIDI0IDI0JyBmaWxsPSdub25lJyBzdHJva2U9JyNlOGI4NGInIHN0cm9rZS13aWR0aD0nMi42JyBzdHJva2UtbGluZWNhcD0ncm91bmQnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnPjxwYXRoIGQ9J00zIDhhMiAyIDAgMCAxIDItMmg0bDIgMmg4YTIgMiAwIDAgMSAyIDJ2OGEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnonLz48cGF0aCBkPSdNNiAxMmgxMicvPjwvc3ZnPg==") center / 15px 15px no-repeat !important;
+    opacity: 1 !important;
+  }
+
+  /* نقاط الحالة: أكتوبر ونوفمبر أخضر · الشهر الجاري أصفر لحد ما يتقفل · الأرشيف من غير نقطة */
+  .month-btn.has-data::after { left: auto; right: 6px; top: 6px; }
+  [data-dark="1"] .month-btn.is-current::after {
+    content: ''; position: absolute; top: 6px; right: 6px;
+    width: 7px; height: 7px; border-radius: 50%; z-index: 1;
+    background: #f2c94c; box-shadow: 0 0 0 2px rgba(242,201,76,.22);
+  }
+  [data-dark="1"] .month-btn.is-current.closed::after {
+    background: #27ae60; box-shadow: 0 0 0 2px rgba(39,174,96,.22);
+  }
+  .month-btn.is-current::after {
+    content: ''; position: absolute; top: 6px; right: 6px;
+    width: 7px; height: 7px; border-radius: 50%; z-index: 1;
+    background: #f2c94c;
+  }
+  .month-btn.is-current.closed::after { background: #27ae60; }
+
+  /* الشهر المختار بس: إطار ذهبي تخين، جوّه فاضي، النص ذهبي */
+  [data-dark="1"] .month-btn.active {
+    background: transparent !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.04) 36%, rgba(255,255,255,0) 70%) !important;
+    color: var(--accent2) !important;
+    border: 3px solid var(--accent2) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.34),
+                inset 0 -2px 0 rgba(0,0,0,.40),
+                0 0 0 3px rgba(232,184,75,.10),
+                0 4px 9px -2px rgba(0,0,0,.75),
+                0 2px 4px rgba(0,0,0,.45) !important;
+    font-weight: 800;
+  }
+  .month-btn.active {
+    background: transparent !important;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.35) 40%, rgba(255,255,255,0) 74%) !important;
+    color: #a67c14 !important;
+    border: 3px solid var(--accent2) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.98),
+                inset 0 -2px 0 rgba(0,0,0,.10),
+                0 0 0 3px rgba(232,184,75,.16),
+                0 3px 7px -2px rgba(21,45,70,.26),
+                0 1px 3px rgba(21,45,70,.14) !important;
+    font-weight: 800;
+  }
+
+  /* قاعدة: الشهر المؤرشف عليه علامة أرشيف بس — ممنوع أي نقطة حالة، حتى لو فيه حالات */
+  .month-btn.archive::after { display: none !important; content: none !important; }
+
+
+
+  /* شريط السنة/الشهر القديم بيتشال على الموبايل — الشهر بيتختار من الصندوق */
+  .year-bar { display: none !important; }
+  /* خانة السنة: إطار واضح + أسهم جوّه الإطار */
+  .year-slot { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; }
+  #tab-home .card-title { display: flex; align-items: center; gap: 8px; }
+  .year-slot .yr-label { font-size: 11px; opacity: .7; }
+  .year-slot #selYear {
+    width: 78px !important; text-align: center;
+    background: #ffffff; border: 1px solid rgba(122,152,182,.55);
+    color: #12202e; border-radius: 9px; padding: 4px 5px 4px 20px;
+    font-family: inherit; font-size: 12.5px; font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px rgba(21,45,70,.10);
+    -webkit-appearance: none; appearance: textfield;
+  }
+  [data-dark="1"] .year-slot #selYear {
+    background: rgba(255,255,255,.10); border-color: rgba(198,224,247,.55);
+    color: #eaf4ff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.35);
+  }
+  .year-slot #selYear::-webkit-inner-spin-button,
+  .year-slot #selYear::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .year-slot .yr-box { position: relative; display: inline-flex; align-items: center; }
+  .year-slot .yr-step {
+    position: absolute; inset-inline-end: 1px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .year-slot .yr-step button {
+    width: 15px; height: 11px; padding: 0; margin: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; line-height: 0;
+    background: transparent; border: 0; border-radius: 3px; color: #a67c14;
+  }
+  .year-slot .yr-step button svg { width: 8px; height: 8px; stroke: currentColor; stroke-width: 3.6; fill: none; }
+  .year-slot .yr-step button:hover { background: rgba(166,124,20,.16); }
+  [data-dark="1"] .year-slot .yr-step button { color: #f0c869; }
+  [data-dark="1"] .year-slot .yr-step button:hover { background: rgba(240,200,105,.20); }
+
+  /* كروت الملخص: أقصر شوية عشان الأربعة يبانوا كاملين في أول شاشة */
+  #monthSummaryCard .results-grid { gap: 9px; margin-bottom: 11px; }
+  #monthSummaryCard .stat-card { padding: 9px 10px; border-radius: 9px; }
+  #monthSummaryCard .stat-card .val { font-size: 21px; margin-bottom: 2px; }
+  #monthSummaryCard .stat-card .lbl { font-size: 10.5px; line-height: 1.25; }
+  #monthSummaryCard .stat-card > div:nth-child(3) { font-size: 9px !important; margin-top: 2px !important; }
+}
 </style>
 </head>
 <body>
@@ -4191,7 +4401,7 @@ function buildMonthGrid() {
     const isArchive = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, i);
     const btn = document.createElement('button');
     const realMonth = new Date().getMonth();
-    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '') + (cases.length > 0 ? ' has-data' : '') + (i === realMonth ? ' is-current' : '') + (isArchive ? ' archive' : '');
+    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '') + (cases.length > 0 && !isArchive ? ' has-data' : '') + (i === realMonth ? ' is-current' : '') + (isArchive ? ' archive' : '');
     btn.textContent = m;
     if (isArchive) btn.title = cases.length > 0 ? `أرشيف — ${cases.length} حالة (للقراءة فقط)` : 'أرشيف — اضغط لتحميل البيانات';
     else if (cases.length > 0) btn.title = `${cases.length} حالة مسجلة`;
@@ -12621,7 +12831,7 @@ function ldmShowWasteDetail(type) {
 </script>
 
 <script id="mdro-approved-js">
-/* ديسكتوب فقط: اسم المستشفى في الشريط + خانة السنة في صندوق الأشهر. الهاتف ما بيتلمسش. */
+/* السنة بتتنقل لصندوق الأشهر في كل المقاسات. اسم المستشفى في الشريط في الديسكتوب بس. */
 (function () {
   var mq = window.matchMedia('(min-width:501px)');
 
@@ -12635,8 +12845,31 @@ function ldmShowWasteDetail(type) {
     if (hosp.parentNode !== wrap) wrap.insertBefore(hosp, wrap.firstChild);
   }
 
+  /* أسهم السنة فوق/تحت بعض، بلون دهبي واضح */
+  function makeStep(yearInp) {
+    var step = document.createElement('span');
+    step.className = 'yr-step';
+    function mk(dir, path, lbl) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'yr-' + dir;
+      b.setAttribute('aria-label', lbl);
+      b.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var v = parseInt(yearInp.value, 10) || new Date().getFullYear();
+        v = Math.min(2040, Math.max(2020, v + (dir === 'up' ? 1 : -1)));
+        yearInp.value = v;
+        yearInp.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      return b;
+    }
+    step.appendChild(mk('up', 'M6 15l6-6 6 6', 'سنة أحدث'));
+    step.appendChild(mk('dn', 'M6 9l6 6 6-6', 'سنة أقدم'));
+    return step;
+  }
+
   function placeYear() {
-    if (!mq.matches) return;
     var card = document.querySelector('#tab-home .card-title');
     var yearInp = document.getElementById('selYear');
     if (!card || !yearInp) return;
@@ -12647,7 +12880,11 @@ function ldmShowWasteDetail(type) {
     lab.className = 'yr-label';
     lab.textContent = 'السنة';
     slot.appendChild(lab);
-    slot.appendChild(yearInp);
+    var box = document.createElement('span');
+    box.className = 'yr-box';
+    box.appendChild(yearInp);
+    box.appendChild(makeStep(yearInp));
+    slot.appendChild(box);
     card.appendChild(slot);
     var hy = document.getElementById('homeYear');
     if (hy) hy.style.display = 'none';
@@ -12659,13 +12896,10 @@ function ldmShowWasteDetail(type) {
   }
 
   function apply() { placeHosp(); placeYear(); }
-
   apply();
   document.addEventListener('DOMContentLoaded', apply);
   window.addEventListener('load', function () {
-    apply();
-    setTimeout(apply, 120);
-    setTimeout(apply, 500);
+    apply(); setTimeout(apply, 120); setTimeout(apply, 500);
   });
   if (mq.addEventListener) mq.addEventListener('change', apply);
   else if (mq.addListener) mq.addListener(apply);
