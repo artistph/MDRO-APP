@@ -243,6 +243,35 @@
   .conn-chip.on { color: #a5ecd6; }
   .conn-chip.off { color: #ffd29a; }
 
+  /* ─── إضاءة الهيدر — الدرجة 2 (ضوء واقع على السطح، مش درجة لون) ───
+     ديسكتوب: هالتين من الطرفين والوسط أغمق. موبايل: اتجاه واحد من الشمال. */
+  [data-dark="1"] header {
+    background:
+      radial-gradient(62% 165% at 0% 50%, rgba(24,84,120,.88) 0%, rgba(24,84,120,0) 72%),
+      radial-gradient(62% 165% at 100% 50%, rgba(24,84,120,.88) 0%, rgba(24,84,120,0) 72%),
+      #060f1a;
+  }
+  @media(max-width: 500px) {
+    [data-dark="1"] header {
+      background:
+        linear-gradient(90deg, rgba(24,84,120,.85) 0%, rgba(24,84,120,.43) 20%, rgba(24,84,120,0) 60%),
+        #060f1a;
+    }
+  }
+  /* ─── ديسكتوب: التاريخ وسطور الملكية على أقصى الشمال، و«متصل» في شريط القوائم ─── */
+  @media(min-width: 501px) {
+    .header-side { align-items: flex-end; }
+    .header-credit { text-align: left; }
+    .nav-conn {
+      margin-inline-start: auto; align-self: center;
+      display: flex; align-items: center;
+      position: sticky; inset-inline-end: 0;
+      padding-inline-start: 12px; padding-inline-end: 20px;
+      background: inherit;
+    }
+    .nav-conn .conn-chip { margin-inline-start: 0; padding: 6px 13px; font-size: 12px; }
+  }
+
   /* ─── NAV TABS ─── */
   .nav {
     display: flex;
@@ -12399,5 +12428,39 @@ function ldmShowWasteDetail(type) {
     </div>
   </div>
 </div>
+
+<script>
+/* «متصل»: في شريط القوائم على الديسكتوب، وفي الهيدر الأول على الموبايل بدون أي تغيير.
+   النقل بيحصل على نفس العنصر (#syncBadge) عشان updateSyncBadge تكمل شغلها زي ما هي. */
+(function () {
+  var mq = window.matchMedia('(max-width:500px)');
+  function placeSyncChip() {
+    var chip  = document.getElementById('syncBadge');
+    var inner = document.querySelector('.header-inner');
+    var nav   = document.querySelector('.nav');
+    if (!chip || !inner || !nav) return;
+    var wrap = document.querySelector('.nav-conn');
+    if (mq.matches) {
+      if (wrap && wrap.contains(chip)) {
+        inner.appendChild(chip);
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      }
+    } else {
+      if (!wrap) {
+        wrap = document.createElement('span');
+        wrap.className = 'nav-conn';
+        nav.appendChild(wrap);
+      }
+      if (chip.parentNode !== wrap) wrap.appendChild(chip);
+    }
+    /* ارتفاع الهيدر قد يتغير بعد النقل — نخلي التطبيق يعيد حساب موضع الشريط */
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+  }
+  placeSyncChip();
+  if (mq.addEventListener) mq.addEventListener('change', placeSyncChip);
+  document.addEventListener('DOMContentLoaded', placeSyncChip);
+  window.addEventListener('load', placeSyncChip);
+})();
+</script>
 </body>
 </html>

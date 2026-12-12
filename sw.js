@@ -2,7 +2,7 @@
 // MDRO App – Service Worker (Caching + Firebase Messaging)
 // ═══════════════════════════════════════════════════════════
 // ── Caching ────────────────────────────────────────────────
-const CACHE_VERSION = 'mdro-v207';
+const CACHE_VERSION = 'mdro-v208';
 const CACHE = CACHE_VERSION;
 
 // يعتمد على أصل الموقع الحالي (Firebase Hosting أو أي مضيف آخر) بدل تثبيت
