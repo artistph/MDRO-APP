@@ -3598,6 +3598,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .csel-opt.sel { font-weight: 800; }
 
 
+  /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
+  body.layer-open #installBanner {
+    transform: translateX(-50%) translateY(180%) !important;
+    opacity: 0 !important; pointer-events: none !important;
+    transition: transform .2s ease, opacity .2s ease;
+  }
   .csel-panel.sheet {
     border-radius: 16px; padding: 8px;
     box-shadow: 0 -10px 40px rgba(0,0,0,.35);
@@ -6031,6 +6037,7 @@ function _cselClose() {
   if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
   if (btn) btn.classList.remove('open');
   _cselOpen = null;
+  removeLayer('cselPanel');
   document.removeEventListener('pointerdown', _cselOutside, true);
   document.removeEventListener('mousedown', _cselOutside, true);
   window.removeEventListener('scroll', _cselOnScroll, true);
@@ -6085,11 +6092,13 @@ function _cselToggle(sel) {
     if (openUp) panel.style.bottom = Math.round(window.innerHeight - r.top + 6) + 'px';
     else panel.style.top = Math.round(r.bottom + 6) + 'px';
   }
+  panel.style.zIndex = _nextLayerZ();
   document.body.appendChild(panel);
 
   _cselOpen = { sel, panel, btn, idx: Math.max(0, sel.selectedIndex) };
   btn.classList.add('open');
   _cselPaint();
+  pushLayer('cselPanel', function () { _cselClose(); });
 
   // الاختيار بيتم على pointerdown نفسه: مفيش وقت لحد ما حد يقفل البانل قبل ما الاختيار يوصل
   panel.addEventListener('pointerdown', e => {
@@ -6169,10 +6178,10 @@ setInterval(() => {
 // ══════════════════════════════════════════════════════════
 window._caseLayerEl = null;
 
+window._caseLayers = [];
 function _caseLayerOpen(opts) {
-  _caseLayerClose();
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:var(--bg,#f4f7fb);z-index:9300;display:flex;flex-direction:column;direction:rtl;font-family:inherit';
+  ov.style.cssText = 'position:fixed;inset:0;background:var(--bg,#f4f7fb);z-index:' + (9300 + window._caseLayers.length) + ';display:flex;flex-direction:column;direction:rtl;font-family:inherit';
   const back = opts.back === false ? '' :
     '<button data-act="back" style="flex:none;height:34px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">‹ رجوع</button>';
   ov.innerHTML =
@@ -6191,12 +6200,16 @@ function _caseLayerOpen(opts) {
   document.body.appendChild(ov);
   const b = ov.querySelector('[data-act="back"]'); if (b) b.onclick = () => _caseLayerClose();
   const c = ov.querySelector('[data-act="cancel"]'); if (c) c.onclick = () => _caseLayerClose();
+  const _lid = 'caseLayer-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  ov._lid = _lid;
+  window._caseLayers.push(ov);
   window._caseLayerEl = ov;
+  pushLayer(_lid, function () { _caseLayerClose(ov); });
   return ov;
 }
 
-function _caseLayerClose() {
-  const ov = window._caseLayerEl;
+function _caseLayerClose(target) {
+  const ov = target || window._caseLayers[window._caseLayers.length - 1];
   if (!ov) return;
   if (ov._movedCard) {
     const tab = document.getElementById('tab-entry');
@@ -6205,8 +6218,11 @@ function _caseLayerClose() {
     if (tab) { if (foot) tab.insertBefore(ov._movedCard, foot); else tab.appendChild(ov._movedCard); }
     ov._movedCard.style.margin = '';
   }
+  const i = window._caseLayers.indexOf(ov);
+  if (i >= 0) window._caseLayers.splice(i, 1);
   if (ov.parentNode) ov.parentNode.removeChild(ov);
-  window._caseLayerEl = null;
+  removeLayer(ov._lid);
+  window._caseLayerEl = window._caseLayers[window._caseLayers.length - 1] || null;
 }
 
 // ── التعديل الكامل: نفس فورم الإدخال، جوّه طبقة، والتاب ما بيتغيرش ──
@@ -6725,14 +6741,59 @@ const _overlayCloseMap = {
   'isoDepsOverlay':       () => closeIsoDepts(),
 };
 
+// ── ستاك واحد لكل الطبقات: أي طبقة/بوباب/قائمة بتسجّل نفسها، وزرار الرجوع بيقفل العليا بس ──
+const _layerStack = [];
+function pushLayer(id, closeFn) {
+  if (!id) return;
+  const i = _layerStack.findIndex(l => l.id === id);
+  if (i >= 0) return;
+  _layerStack.push({ id, close: closeFn || null });
+  document.body.classList.add('layer-open');
+}
+function removeLayer(id) {
+  const i = _layerStack.findIndex(l => l.id === id);
+  if (i >= 0) _layerStack.splice(i, 1);
+  if (!_layerStack.length) document.body.classList.remove('layer-open');
+}
+function closeTopLayer() {
+  const top = _layerStack[_layerStack.length - 1];
+  if (!top) return false;
+  _layerStack.pop();
+  try { if (top.close) top.close(); } catch (e) {}
+  if (!_layerStack.length) document.body.classList.remove('layer-open');
+  return true;
+}
+
+// أي طبقة جديدة بتاخد z فوق كل اللي مفتوح دلوقتي — مش رقم ثابت ممكن يكسر بعد كده
+function _nextLayerZ() {
+  let z = 300;
+  const kids = document.body.children;
+  for (let i = 0; i < kids.length; i++) {
+    const el = kids[i];
+    if (!el || el.nodeType !== 1) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const v = parseInt(cs.zIndex, 10);
+    if (!isNaN(v) && v > z) z = v;
+  }
+  return z + 10;
+}
+window._layerStack = _layerStack;
+
 function pushOverlay(id) {
   _overlayStack.push(id);
+  pushLayer(id, _overlayCloseMap[id] || (function () {
+    return function () { const el = document.getElementById(id); if (el) el.style.display = 'none'; };
+  })());
 }
 
 function handleBackAction() {
   if (_handlingBack) return;
   _handlingBack = true;
   setTimeout(() => { _handlingBack = false; }, 100);
+
+  // 0. أي طبقة مسجلة في الستاك الموحّد — اقفل العليا بس
+  if (closeTopLayer()) return;
 
   // 1. لو في overlay مفتوح — اقفله
   if (_overlayStack.length > 0) {
@@ -6795,19 +6856,19 @@ openIsoSearch = function() { _origOpenIsoSearch(); pushOverlay('isoSearchOverlay
 
 // ربط أزرار الإغلاق الداخلية عشان يمسحوا من الـ stack
 const _origCloseIsoDepts = closeIsoDepts;
-closeIsoDepts = function() { _origCloseIsoDepts(); const i = _overlayStack.lastIndexOf('isoDepsOverlay'); if(i>=0) _overlayStack.splice(i,1); };
+closeIsoDepts = function() { _origCloseIsoDepts(); const i = _overlayStack.lastIndexOf('isoDepsOverlay'); if(i>=0) _overlayStack.splice(i,1); removeLayer('isoDepsOverlay'); };
 
 const _origCloseIsoDeptDetail = closeIsoDeptDetail;
-closeIsoDeptDetail = function() { _origCloseIsoDeptDetail(); const i = _overlayStack.lastIndexOf('isoDeptDetailOverlay'); if(i>=0) _overlayStack.splice(i,1); };
+closeIsoDeptDetail = function() { _origCloseIsoDeptDetail(); const i = _overlayStack.lastIndexOf('isoDeptDetailOverlay'); if(i>=0) _overlayStack.splice(i,1); removeLayer('isoDeptDetailOverlay'); };
 
 const _origCloseIsoPatient = closeIsoPatient;
-closeIsoPatient = function() { _origCloseIsoPatient(); const i = _overlayStack.lastIndexOf('isoPatientOverlay'); if(i>=0) _overlayStack.splice(i,1); };
+closeIsoPatient = function() { _origCloseIsoPatient(); const i = _overlayStack.lastIndexOf('isoPatientOverlay'); if(i>=0) _overlayStack.splice(i,1); removeLayer('isoPatientOverlay'); };
 
 const _origCloseIsoVisit = closeIsoVisit;
-closeIsoVisit = function() { _origCloseIsoVisit(); const i = _overlayStack.lastIndexOf('isoVisitOverlay'); if(i>=0) _overlayStack.splice(i,1); };
+closeIsoVisit = function() { _origCloseIsoVisit(); const i = _overlayStack.lastIndexOf('isoVisitOverlay'); if(i>=0) _overlayStack.splice(i,1); removeLayer('isoVisitOverlay'); };
 
 const _origCloseIsoSearch = closeIsoSearch;
-closeIsoSearch = function() { _origCloseIsoSearch(); const i = _overlayStack.lastIndexOf('isoSearchOverlay'); if(i>=0) _overlayStack.splice(i,1); };
+closeIsoSearch = function() { _origCloseIsoSearch(); const i = _overlayStack.lastIndexOf('isoSearchOverlay'); if(i>=0) _overlayStack.splice(i,1); removeLayer('isoSearchOverlay'); };
 
 // ══════════════════════════════════════════════════════════════
 // نظام العزل التلامسي — متابعة المرضى
@@ -9034,9 +9095,20 @@ function _popupShell(opts) {
       '</div>' +
       '<div style="flex:1 1 auto;overflow-y:auto;padding:12px 14px 14px">' + (opts.body || '') + '</div>' +
     '</div>';
-  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  const _lid = 'popup-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+  overlay.setAttribute('data-layer-id', _lid);
+  overlay.onclick = e => { if (e.target === overlay) _popupShellClose(overlay); };
+  const _closeBtn = overlay.querySelector('button[onclick*="closest"]');
+  if (_closeBtn) _closeBtn.setAttribute('onclick', "event.stopPropagation();_popupShellClose(this.closest('div[style*=fixed]'))");
   document.body.appendChild(overlay);
+  pushLayer(_lid, function () { _popupShellClose(overlay); });
   return overlay;
+}
+
+function _popupShellClose(el) {
+  if (!el) return;
+  removeLayer(el.getAttribute('data-layer-id'));
+  if (el.parentNode) el.parentNode.removeChild(el);
 }
 
 function showDeptsPopup() {
@@ -13077,8 +13149,11 @@ function openAbxPicker(target) {
   );
   document.getElementById('abxPickerTitle').textContent = ABX_LABELS[target] || 'اختر المضادات';
   renderAbxGrid();
-  document.getElementById('abxPickerOverlay').classList.add('open');
+  const _abxOv = document.getElementById('abxPickerOverlay');
+  _abxOv.style.zIndex = _nextLayerZ();
+  _abxOv.classList.add('open');
   _abxLayoutGrid();
+  pushLayer('abxPicker', function () { closeAbxPicker(); });
 }
 
 function renderAbxGrid() {
@@ -13175,6 +13250,8 @@ function clearAbxPicker() {
 function closeAbxPicker() {
   document.getElementById('abxPickerOverlay').classList.remove('open');
   _abxTarget = null;
+  window._abxExternalField = null;
+  removeLayer('abxPicker');
 }
 
 // ════════════════════════════════════════════
