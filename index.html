@@ -1053,6 +1053,24 @@ header { padding: 17px 14px; }
     #isoStickyHead .iso-head-card { padding-top:0; padding-bottom:6px; }
     #isoStickyHead .iso-head-title { margin-bottom:6px; padding-bottom:0; }
   }
+  /* ─── طبقة «أقسام بها حالات مقاومة»: رأس ثابت في بوكس بحواف تركواز ─── */
+  .iso-layer-head { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 16px 0; }
+  .iso-deps-head-box {
+    max-width:600px; margin:0 auto; display:flex; align-items:center; gap:10px;
+    padding:10px 12px; background:var(--card);
+    border:1px solid rgba(26,127,168,.55); border-bottom:2px solid var(--teal-fill,#1a7fa8);
+    border-radius:14px;
+  }
+  .iso-deps-head-title { flex:1 1 auto; margin:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; }
+  .iso-deps-back { flex:0 0 auto; }
+  @media (max-width:640px) {
+    .iso-layer-head { padding:8px 12px 0; }
+    .iso-deps-head-box { padding:9px 10px; }
+    .iso-deps-head-title { font-size:15px; }
+  }
+  /* صفوف أيام الإقامة: أقصر من غير ضغط */
+  #stayForm .iso-row { padding:3px 0; }
+  #stayForm .iso-row .iso-input { height:34px; padding:4px 6px; font-size:13px; }
   /* ─── تبويب أيام الإقامة: رأس ثابت (العنوان + الشهر) ─── */
   #stayStickyHead {
     position:sticky; top:calc(var(--hdr-h, 0px) + 6px); z-index:6;
@@ -4442,7 +4460,6 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   <div id="stayStickyHead">
     <div class="card stay-head-card">
       <div class="card-title stay-head-title">
-        <span class="icon">🛏</span>
         <span class="stay-head-name">أيام إقامة المرضى</span>
         <span class="stay-month" id="stayMonthLbl">ديسمبر 2026</span>
       </div>
@@ -4495,22 +4512,26 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 <!-- ═══════════════ ISO DEPTS OVERLAY ═══════════════ -->
 <div id="isoDepsOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;direction:rtl">
-  <div style="padding:16px;max-width:600px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <button onclick="closeIsoDepts()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text)">←</button>
-      <h2 style="margin:0;font-size:17px;color:var(--text)">🏥 أقسام بها حالات مقاومة</h2>
+  <div class="iso-layer-head">
+    <div class="iso-deps-head-box">
+      <h2 class="iso-deps-head-title">أقسام بها حالات مقاومة</h2>
+      <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoDepts()">رجوع</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoDeptsList"></div>
   </div>
 </div>
 
 <!-- ═══════════════ ISO DEPT DETAIL OVERLAY ═══════════════ -->
 <div id="isoDeptDetailOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:210;overflow-y:auto;direction:rtl">
-  <div style="padding:16px;max-width:600px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <button onclick="closeIsoDeptDetail()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text)">←</button>
-      <h2 id="isoDeptDetailTitle" style="margin:0;font-size:17px;color:var(--text)"></h2>
+  <div class="iso-layer-head">
+    <div class="iso-deps-head-box">
+      <h2 class="iso-deps-head-title" id="isoDeptDetailTitle"></h2>
+      <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoDeptDetail()">رجوع</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <!-- تابات القسم -->
     <div style="display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px">
       <button class="iso-dept-tab active" onclick="switchIsoDeptTab('active')" id="isoTabActive">موجودة</button>
@@ -4524,11 +4545,13 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 <!-- ═══════════════ ISO PATIENT PROFILE OVERLAY ═══════════════ -->
 <div id="isoPatientOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:220;overflow-y:auto;direction:rtl">
-  <div style="padding:16px;max-width:600px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <button onclick="closeIsoPatient()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text)">←</button>
-      <h2 id="isoPatientName" style="margin:0;font-size:17px;color:var(--text)"></h2>
+  <div class="iso-layer-head">
+    <div class="iso-deps-head-box">
+      <h2 class="iso-deps-head-title" id="isoPatientName"></h2>
+      <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoPatient()">رجوع</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoPatientContent"></div>
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap" id="isoPatientBtns"></div>
   </div>
@@ -4536,11 +4559,13 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 <!-- ═══════════════ ISO VISIT FORM OVERLAY ═══════════════ -->
 <div id="isoVisitOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:230;overflow-y:auto;direction:rtl">
-  <div style="padding:16px;max-width:600px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <button onclick="closeIsoVisit()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text)">←</button>
-      <h2 style="margin:0;font-size:17px;color:var(--text)">📋 تسجيل مرور العزل</h2>
+  <div class="iso-layer-head">
+    <div class="iso-deps-head-box">
+      <h2 class="iso-deps-head-title">تسجيل مرور العزل</h2>
+      <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoVisit()">رجوع</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoVisitContent"></div>
   </div>
 </div>
@@ -4560,11 +4585,13 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 <!-- ═══════════════ NOTIFY DEPTS OVERLAY ═══════════════ -->
 <div id="notifyDeptsOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;direction:rtl">
-  <div style="padding:16px;max-width:600px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <button onclick="closeNotifyDepts()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text)">←</button>
-      <h2 style="margin:0;font-size:17px;color:var(--text)">📨 ابلاغ رؤساء الاقسام</h2>
+  <div class="iso-layer-head">
+    <div class="iso-deps-head-box">
+      <h2 class="iso-deps-head-title">ابلاغ رؤساء الاقسام</h2>
+      <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeNotifyDepts()">رجوع</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;background:var(--card);padding:16px;border-radius:12px;border:1px solid var(--border)">
       اختر الأقسام التي اكتملت فيها حالات العزل (خرجت كلها) لإرسال إخطار لرئيس القسم بنسب ترصد الميكروبات المقاومة.
       يتم تعبئة النموذج آليًا بالبيانات الخاصة بكل قسم.
@@ -7256,7 +7283,7 @@ function buildStayForm() {
     const val = stay[dept] !== undefined ? stay[dept] : '';
     html += `<div class="iso-row">
       <div class="iso-dept">${dept}</div>
-      <input type="number" class="field input iso-input" id="stay_${dept}" value="${val}" min="0" placeholder="0" style="width:90px;border:1.5px solid var(--border);border-radius:8px;padding:7px;font-family:inherit;font-size:13px" oninput="onStayInputChange()">
+      <input type="number" class="field input iso-input" id="stay_${dept}" value="${val}" min="0" placeholder="0" style="width:84px;border:1.5px solid var(--border);border-radius:8px;padding:4px 6px;font-family:inherit;font-size:13px;text-align:center" oninput="onStayInputChange()">
     </div>`;
   });
   html += '</div>';
@@ -7543,11 +7570,23 @@ const _overlayCloseMap = {
 // ── ستاك واحد لكل الطبقات: أي طبقة/بوباب/قائمة بتسجّل نفسها، وزرار الرجوع بيقفل العليا بس ──
 const _layerStack = [];
 function _setUnderlyingInert(on) {
-  const els = document.querySelectorAll('header, main, #entryFooter, #installBanner, .drawer, .nav');
+  const els = document.querySelectorAll('header, #entryFooter, #installBanner, .drawer, .nav');
   for (let i = 0; i < els.length; i++) {
     if (on) { els[i].setAttribute('inert', ''); els[i].setAttribute('aria-hidden', 'true'); }
     else { els[i].removeAttribute('inert'); els[i].removeAttribute('aria-hidden'); }
   }
+  // main نفسه مايتعملوش inert: الطبقات (…Overlay) بتتعمل جواه،
+  // فلو اتعطّل main بيتعطّل معاه المحتوى الظاهر ويقف السكرول وكل الأزرار.
+  const main = document.querySelector('main');
+  if (!main) return;
+  main.removeAttribute('inert'); main.removeAttribute('aria-hidden');
+  for (let i = 0; i < main.children.length; i++) {
+    const ch = main.children[i];
+    const isLayer = /Overlay$/.test(ch.id || '');
+    if (on && !isLayer) { ch.setAttribute('inert', ''); ch.setAttribute('aria-hidden', 'true'); }
+    else { ch.removeAttribute('inert'); ch.removeAttribute('aria-hidden'); }
+  }
+  main.querySelectorAll('[id$="Overlay"]').forEach(o => { o.removeAttribute('inert'); o.removeAttribute('aria-hidden'); });
 }
 
 function pushLayer(id, closeFn) {
@@ -8291,7 +8330,7 @@ function daysSince(dateStr) {
 function openIsoDeptDetail(dept) {
   _currentIsoDept = dept;
   _currentIsoDeptTab = 'active';
-  document.getElementById('isoDeptDetailTitle').textContent = '🏥 ' + dept;
+  document.getElementById('isoDeptDetailTitle').textContent = dept;
   document.getElementById('isoDeptDetailOverlay').style.display = 'block';
   renderIsoDeptTab('active');
   // تفعيل التاب
@@ -8422,7 +8461,7 @@ function openIsoPatient(caseId) {
   if (!c) return;
   _currentIsoCase = c;
   
-  document.getElementById('isoPatientName').textContent = '👤 ' + c.name;
+  document.getElementById('isoPatientName').textContent = c.name;
   renderIsoPatient(c);
   document.getElementById('isoPatientOverlay').style.display = 'block';
 }
