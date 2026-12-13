@@ -6362,9 +6362,9 @@ var AC_F = {
   sample:      { label: 'نوع العينة', t: 'sel', arr: 'SAMPLES' },
   culture_date:{ label: 'تاريخ المزرعة', t: 'date' },
   result_date: { label: 'تاريخ النتيجة', t: 'date' },
-  resistant:   { label: 'المضادات المقاومة', t: 'text', wide: 1 },
-  sensitive:   { label: 'Sensitive', t: 'text', wide: 1 },
-  intermediate:{ label: 'Intermediate Sensitivity', t: 'text', wide: 1 }
+  resistant:   { label: 'المضادات المقاومة', t: 'text', wide: 1, wrap: 1 },
+  sensitive:   { label: 'Sensitive', t: 'text', wide: 1, wrap: 1 },
+  intermediate:{ label: 'Intermediate Sensitivity', t: 'text', wide: 1, wrap: 1 }
 };
 
 var MC_CASE_REQ = ['name','file_no','age','gender','diagnosis','dept','admit_date','culture_date',
@@ -6452,7 +6452,7 @@ function _mcFieldHTML(k) {
   var editing = st.editing === k;
   var chg = (st.orig[k] || '') !== v;
   var inner = editing ? _mcEditorHTML(k)
-    : '<div class="mc-val' + (v ? '' : ' ph') + (f.t === 'abx' ? ' wrap' : '') + '">' + _mcEsc(v ? _mcDisplay(k) : '—') + '</div>';
+    : '<div class="mc-val' + (v ? '' : ' ph') + ((f.t === 'abx' || f.wrap) ? ' wrap' : '') + '">' + _mcEsc(v ? _mcDisplay(k) : '—') + '</div>';
   var pen = st.ro ? '' : '<button class="mc-pen' + (editing ? ' on' : '') + '" data-pen="' + k + '">' + (editing ? '✓' : '✏️') + '</button>';
   var abxHidden = f.t === 'abx'
     ? '<div class="abx-field-wrap" style="display:none"><div class="abx-display"></div>' +
