@@ -35,6 +35,9 @@
     --input-border: #d0dce8;
     --row-even: #f7fafd;
     --row-extra: #e8f0fa;
+    --lbl: #6b7f96;   /* عنوان الحقل — باهت */
+    --val: #0e1a28;   /* قيمة الحقل — قوية */
+    --ph:  #93a4b8;   /* نص الاختيار الفاضي — باهت زي العنوان */
     --th-bg: #0f2a4a;
     --th-color: #ffffff;
   }
@@ -54,6 +57,9 @@
     --input-border: #1e3a58;
     --row-even: #0e1f30;
     --row-extra: #12283e;
+    --lbl: #8aa4bd;
+    --val: #f6fbff;
+    --ph:  #6d89a4;
     --th-bg: #0a1e35;
     --th-color: #c5d8ea;
   }
@@ -469,7 +475,7 @@
   .field label {
     font-size: 11.5px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--lbl, var(--muted));
   }
   .field label .req { color: var(--danger); margin-right: 2px; }
   .field input, .field select, .field textarea {
@@ -478,11 +484,14 @@
     padding: 9px 11px;
     font-family: inherit;
     font-size: 13px;
-    color: var(--text);
+    color: var(--val, var(--text));
     background: #fff;
     transition: border-color .2s, box-shadow .2s;
     width: 100%;
   }
+  .field input::placeholder, .field textarea::placeholder { color: var(--ph, #93a4b8); opacity: 1; }
+  input[type="date"].dph::-webkit-datetime-edit { color: var(--ph, #93a4b8); }
+  input[type="date"].dph::-webkit-calendar-picker-indicator { opacity: .6; }
   .field input:focus, .field select:focus, .field textarea:focus {
     outline: none;
     border-color: var(--accent);
@@ -3514,21 +3523,15 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .case-form-scope .field input, .case-form-scope .field select, .case-form-scope .field textarea {
     height: 36px; padding: 0 10px; font-size: 13px; box-sizing: border-box;
   }
-  /* قيم الحقول أوضح من العناوين: الوزن واللون للقيمة، العنوان يفضل أهدى */
+  /* التدرج: العنوان باهت، القيمة قوية، ونص الاختيار الفاضي باهت — من 3 توكنات بس */
   .case-form-scope .field input, .case-form-scope .field select, .case-form-scope .field textarea,
   .case-form-scope .csel > .csel-btn .csel-label,
-  .case-form-scope .abx-display { color: #0e1a28; font-weight: 700; }
-  .case-form-scope .field input::placeholder { color: var(--text2); font-weight: 500; }
+  .case-form-scope .abx-display { color: var(--val); font-weight: 700; }
+  .case-form-scope .field input::placeholder,
+  .case-form-scope .field textarea::placeholder { color: var(--ph); font-weight: 500; }
   .case-form-scope .csel > .csel-btn .csel-label.ph,
-  .case-form-scope .abx-display.abx-empty { color: var(--text2); font-weight: 500; }
-  [data-dark="1"] .case-form-scope .field input,
-  [data-dark="1"] .case-form-scope .field select,
-  [data-dark="1"] .case-form-scope .field textarea,
-  [data-dark="1"] .case-form-scope .csel > .csel-btn .csel-label,
-  [data-dark="1"] .case-form-scope .abx-display { color: #f4f9ff; }
-  [data-dark="1"] .case-form-scope .csel > .csel-btn .csel-label.ph,
-  [data-dark="1"] .case-form-scope .abx-display.abx-empty { color: var(--text2); }
-  .case-form-scope .field label { color: var(--text2); font-weight: 600; }
+  .case-form-scope .abx-display.abx-empty { color: var(--ph); font-weight: 500; }
+  .case-form-scope .field label { color: var(--lbl); font-weight: 600; }
   .case-form-scope .field textarea { height: auto; min-height: 60px; padding: 9px 10px; }
   .case-form-scope .field select {
     -webkit-appearance: none; appearance: none;
@@ -3589,8 +3592,9 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .csel > .csel-btn .csel-label {
     flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; text-align: right;
+    color: var(--val, var(--text, #1a2535));
   }
-  .csel > .csel-btn .csel-label.ph { color: var(--text2, #6b7f96); }
+  .csel > .csel-btn .csel-label.ph { color: var(--ph, #93a4b8); }
   .csel > .csel-btn .csel-arrow {
     position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
     width: 10px; height: 6px; pointer-events: none;
@@ -3663,13 +3667,17 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   [data-dark="1"] .mc-title { background:#152b42; border-color:#27455f; color:#8fd3ee; }
   .mc-bar.mc-bar-inline {
     position:static; left:auto; right:auto; bottom:auto; transform:none;
-    width:100%; max-width:100%; min-height:0; margin:12px 0 0; padding:0;
-    background:transparent; border:0; box-shadow:none;
+    width:100%; max-width:100%; min-height:0; margin:12px 0 0; padding:10px 12px;
+    background:linear-gradient(180deg,#f2f7fb 0%,#e4eef7 100%);
+    border:1px solid #c2d3e2; border-radius:14px;
+    box-shadow:0 2px 8px rgba(15,42,74,.10);
     justify-content:center; gap:10px;
   }
   .mc-body.has-inline-bar { padding-bottom:14px; }
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
+  /* التلاتة بنفس المقاس في الشريط */
+  .mc-bar .mc-btn { flex:1 1 0; min-width:0; max-width:150px; height:40px; padding:0 8px; font-size:12.5px; margin-inline-start:0; }
   .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
   .mc-btn.save[disabled] { background:var(--border); color:var(--text2); cursor:default; opacity:.8; transform:none; }
   .mc-btn.back { background:var(--input-bg, #fff); color:var(--text, #1a2535); border:1.5px solid var(--border, #d0dce8); font-weight:800; }
@@ -3956,7 +3964,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     background: #eef5fa; border: 1px solid #d5e5f1; border-radius: 9px;
     padding: 6px 9px; margin: 0 0 9px;
   }
-  [data-dark="1"] .ec-hint { background: #16263c; border-color: #27455f; color: #a8c2d8; }
+  [data-dark="1"] .ec-hint { background: #dcebf5; border-color: #b9d4e6; color: #1d3d57; }
+  [data-dark="1"] .ec-hint-badge { background: #eaf6fb; border-color: #8fc9e0; color: #0f5f7a; }
   .case-row {
     position: relative;
     border-radius: 12px; border: 2px solid rgba(26,127,168,.48);
@@ -6038,7 +6047,7 @@ function clearForm() {
   // reset antibiotic display fields
   ['resistant','sensitive','intermediate'].forEach(t => {
     const d = document.getElementById('disp_' + t);
-    if (d) { d.textContent = 'اضغط لاختيار المضادات...'; d.style.color='var(--text2,#6b7f96)'; d.style.fontStyle='italic'; }
+    if (d) { d.textContent = 'اضغط لاختيار المضادات...'; d.style.color='var(--ph,#93a4b8)'; d.style.fontStyle='italic'; }
   });
   ['f_gender','f_dept','f_genus','f_species','f_resistance','f_sample','f_devices','f_risk','f_blood_culture','f_case_status']
     .forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
@@ -6821,7 +6830,7 @@ function _mcWriteForm() {
     if (!disp) return;
     var val = d[t] || '';
     disp.textContent = val || 'اضغط لاختيار المضادات...';
-    disp.style.color = val ? '' : 'var(--text2,#6b7f96)';
+    disp.style.color = val ? '' : 'var(--ph,#93a4b8)';
     disp.style.fontStyle = val ? '' : 'italic';
   });
   var w = document.getElementById('prev_culture_wrap');
@@ -12041,6 +12050,13 @@ function executeMove() {
 // ════════════════════════════════════════════
 // NAV
 // ════════════════════════════════════════════
+function _syncDatePh() {
+  var els = document.querySelectorAll('input[type="date"]');
+  for (var i = 0; i < els.length; i++) els[i].classList.toggle('dph', !els[i].value);
+}
+document.addEventListener('input', function (e) { if (e.target && e.target.type === 'date') _syncDatePh(); }, true);
+document.addEventListener('change', function (e) { if (e.target && e.target.type === 'date') _syncDatePh(); }, true);
+
 function switchTab(name) {
   // لو كنا في تاب entry ومش رايحين له تاني — صفّر الفورم
   if (window._currentTab === 'entry' && name !== 'entry') {
@@ -12054,6 +12070,7 @@ function switchTab(name) {
 
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
+  try { _syncDatePh(); } catch (e) {}
   document.body.classList.toggle('entry-open', name === 'entry' || name === 'editcases');
 
   // تحديث الأزرار — زرار البحث دايماً مش active
