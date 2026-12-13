@@ -3647,14 +3647,14 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   #entryFooter .btn-save:active { box-shadow: 0 1px 3px rgba(22,121,79,.30), inset 0 1px 2px rgba(0,0,0,.16); }
   #entryFooter .btn-outline {
     min-width: 92px;
-    background: var(--card, #fff); color: var(--text, #1a2535);
-    border: 1.5px solid var(--border, #d0dce8); box-shadow: 0 1px 2px rgba(16,42,74,.06);
+    background: var(--btn-tonal, #edf1f6); color: var(--btn-tonal-text, #2c3e50);
+    border: 1px solid transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
   }
-  #entryFooter .btn-outline:hover { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); background: var(--card, #fff); }
-  #entryFooter .btn-outline:active { box-shadow: inset 0 1px 2px rgba(16,42,74,.12); }
+  #entryFooter .btn-outline:hover { background: var(--btn-tonal-hover, #e2e8f0); color: var(--btn-tonal-hover-text, #c0392b); }
+  #entryFooter .btn-outline:active { box-shadow: inset 0 2px 4px rgba(16,42,74,.16); }
   [data-dark="1"] #entryFooter { border-top-color: rgba(255,255,255,.10); box-shadow: 0 -2px 12px rgba(0,0,0,.35); }
-  [data-dark="1"] #entryFooter .btn-outline { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.22); color: var(--text, #e8f1f8); }
-  [data-dark="1"] #entryFooter .btn-outline:hover { border-color: #e06a5c; color: #ff9d92; }
+  [data-dark="1"] #entryFooter .btn-outline { background: var(--btn-tonal, rgba(255,255,255,.10)); color: var(--btn-tonal-text, #dce8f5); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+  [data-dark="1"] #entryFooter .btn-outline:hover { background: var(--btn-tonal-hover, rgba(224,106,92,.20)); color: var(--btn-tonal-hover-text, #ff9d92); }
   @media (max-width: 500px) {
     #entryFooter .entry-actions { max-width: none; }
     #entryFooter .btn { height: 40px; padding: 0 14px; }
