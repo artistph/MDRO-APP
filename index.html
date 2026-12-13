@@ -3487,8 +3487,9 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* ٢. نموذج الإدخال */
   .case-form-scope { padding-bottom: 86px; }
-  /* صفحة الإدخال: الشريط ملزوق بالكونتنت — 57px شريط + 12px مسافة أمان */
-  #tab-entry.case-form-scope { padding-bottom: calc(57px + 12px + env(safe-area-inset-bottom, 0px)); }
+  /* صفحة الإدخال: الشريط ملزوق بالكونتنت — 39px عشان آخر كارت يبقي على 12px من الشريط */
+  #tab-entry.case-form-scope { padding-bottom: calc(39px + env(safe-area-inset-bottom, 0px)); }
+  #tab-entry .card > .form-section:last-of-type { margin-bottom: 0; }
   .case-form-scope .form-section { margin-bottom: 12px; }
   .case-form-scope .form-section h3 {
     font-size: 11.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
