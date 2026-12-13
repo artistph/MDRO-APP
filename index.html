@@ -993,15 +993,58 @@ header { padding: 17px 14px; }
     background: var(--primary); color: #fff; border-color: var(--primary);
   }
   .iso-dept-entry-btn {
-    width:100%;padding:16px;background:var(--card);color:var(--text);
-    border:1.5px solid var(--border);border-radius:12px;
-    font-family:inherit;font-size:15px;font-weight:700;
-    cursor:pointer;display:flex;align-items:center;gap:10px;
-    transition:border-color .2s,background .2s;
+    width:100%; padding:14px 16px; box-sizing:border-box;
+    background:linear-gradient(180deg,#ffffff 0%,#eef5fb 100%);
+    color:#0f2a4a; border:2px solid var(--accent,#1a7fa8); border-radius:14px;
+    font-family:inherit; font-size:14.5px; font-weight:800; letter-spacing:0;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px;
+    box-shadow:0 2px 9px rgba(26,127,168,.20), inset 0 1px 0 rgba(255,255,255,.9);
+    transition:border-color .2s, background .2s, transform .12s, box-shadow .18s;
   }
-  .iso-dept-entry-btn:hover { border-color: var(--accent,#1a7fa8); background: #f5f8fc; }
-  [data-dark="1"] .iso-dept-entry-btn { background: var(--card); color: #b0cce0; border-color: #2a4a6a; }
-  [data-dark="1"] .iso-dept-entry-btn:hover { background: #1a3048; border-color: #5090c0; }
+  .iso-dept-entry-btn:hover { background:linear-gradient(180deg,#ffffff 0%,#e2f0f9 100%); border-color:#12657f; box-shadow:0 4px 14px rgba(26,127,168,.28); }
+  .iso-dept-entry-btn:active { transform:translateY(1px); box-shadow:0 1px 4px rgba(26,127,168,.24); }
+  .iso-btn-ic { font-size:20px; flex:none; line-height:1; }
+  .iso-btn-lbl { flex:1 1 auto; min-width:0; text-align:center; line-height:1.45; }
+  .iso-btn-ar { flex:none; font-size:20px; line-height:1; color:var(--accent,#1a7fa8); }
+  [data-dark="1"] .iso-dept-entry-btn {
+    background:linear-gradient(180deg,#1b3049 0%,#14243a 100%); color:#e6f3fb;
+    border-color:#3f9dc4; box-shadow:0 2px 9px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  [data-dark="1"] .iso-dept-entry-btn:hover { background:linear-gradient(180deg,#20394f 0%,#17293f 100%); border-color:#7fd7ef; }
+  [data-dark="1"] .iso-btn-ar { color:#7fd7ef; }
+
+  /* ─── جدول الالتزام: بنية «نموذج د» بألوان MDRO ─── */
+  #isoStickyHead {
+    position:sticky; top:var(--hdr-h, 0px); z-index:7;
+    background:var(--bg); padding-top:2px; padding-bottom:2px;
+  }
+  #isoStickyHead .iso-top-card { margin-bottom:8px; }
+  #isoStickyHead .iso-head-card { margin-bottom:0; padding-bottom:10px; }
+  .iso-head-card .alert-info { margin-bottom:10px; }
+  .iso-body-card { margin-top:0; }
+  .iso-tab { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:12.5px; }
+  .iso-tab th, .iso-tab td { padding:9px 8px; text-align:center; vertical-align:middle; }
+  .iso-tab.iso-head { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .iso-tab.iso-head th {
+    background:#e9f2f9; color:#12324c; font-weight:800; font-size:11.5px;
+    border-bottom:1px solid var(--border); white-space:nowrap;
+  }
+  .iso-tab.iso-head th:first-child { text-align:right; padding-right:12px; }
+  .iso-tab.iso-body { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .iso-tab.iso-body td { border-bottom:1px solid var(--border); }
+  .iso-tab.iso-body tbody tr:nth-child(even) td { background:var(--row-even); }
+  .iso-tab.iso-body td.iso-dept { text-align:right; font-weight:700; color:var(--text); padding-right:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .iso-tab.iso-body td.iso-num { font-weight:800; color:var(--text); }
+  .iso-tab.iso-body td.iso-pct { font-weight:800; white-space:nowrap; }
+  .iso-tab.iso-body tr.iso-total td {
+    background:linear-gradient(135deg,#e2f1f8 0%,#f3f9fc 100%);
+    font-weight:800; color:#0f2a4a; border-top:2px solid var(--accent,#1a7fa8); border-bottom:0;
+  }
+  [data-dark="1"] .iso-tab.iso-head th { background:#0f2540; color:#bcd7ea; }
+  [data-dark="1"] .iso-tab.iso-body tbody tr:nth-child(even) td { background:#12283e; }
+  [data-dark="1"] .iso-tab.iso-body td.iso-dept,
+  [data-dark="1"] .iso-tab.iso-body td.iso-num { color:#dce8f5; }
+  [data-dark="1"] .iso-tab.iso-body tr.iso-total td { background:linear-gradient(135deg,#17334d 0%,#12263c 100%); color:#e8f4ff; border-top-color:#3f9dc4; }
   .iso-dept-card {
     background: var(--card); border-radius: 14px;
     padding: 14px 16px; margin-bottom: 10px;
@@ -4303,35 +4346,41 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 <!-- ═══════════════ ISOLATION ═══════════════ -->
 <div id="tab-isolation" class="tab-content">
-  <!-- زرار نظام متابعة العزل — فوق -->
-  <div class="card" style="margin-bottom:12px">
-    <button onclick="openIsoDepts()" class="iso-dept-entry-btn">
-      <span style="flex:1;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px">
-        <span style="font-size:22px">🏥</span>
-        <span>أقسام بها حالات مقاومة — متابعة العزل</span>
-      </span>
-      <span style="font-size:18px;flex-shrink:0">‹</span>
-    </button>
+  <!-- المنطقة المثبتة: الزرار + عنوان الجدول + المستهدف + صف العناوين -->
+  <div id="isoStickyHead">
+    <div class="card iso-top-card">
+      <button onclick="openIsoDepts()" class="iso-dept-entry-btn">
+        <span class="iso-btn-ic">🏥</span>
+        <span class="iso-btn-lbl">أقسام بها حالات مقاومة — متابعة العزل</span>
+        <span class="iso-btn-ar">‹</span>
+      </button>
+    </div>
+
+    <div class="card iso-head-card">
+      <div class="card-title"><span class="icon">🔒</span> معدل الالتزام بتطبيق العزل التلامسي</div>
+      <div class="alert alert-info">📌 المستهدف ≥ 85% — يتم تحديث عدد الملتزمين تلقائياً من نظام المتابعة</div>
+      <table class="iso-tab iso-head">
+        <colgroup><col><col style="width:96px"><col style="width:84px"><col style="width:96px"></colgroup>
+        <thead><tr class="iso-hband">
+          <th>القسم</th><th>الحالات المعزولة</th><th>الملتزمون</th><th>الالتزام %</th>
+        </tr></thead>
+      </table>
+    </div>
   </div>
 
-  <!-- جدول الالتزام -->
-  <div class="card">
-    <div class="card-title"><span class="icon">🔒</span> معدل الالتزام بتطبيق العزل التلامسي</div>
-    <div class="alert alert-info">📌 المستهدف ≥ 85% — يتم تحديث عدد الملتزمين تلقائياً من نظام المتابعة</div>
-
+  <!-- جسم الجدول (بيتمرر تحت المنطقة المثبتة) -->
+  <div class="card iso-body-card">
     <div id="isoForm">
       <div class="empty"><div class="icon">📋</div><p>سيظهر هنا الأقسام التي لديها حالات مسجلة</p></div>
     </div>
   </div>
 
-  <!-- ابلاغ رؤساء الاقسام -->
-  <div class="card" style="margin-top:12px">
+  <!-- ابلاغ رؤساء الاقسام — في آخر الصفحة، مش مثبت -->
+  <div class="card" id="isoNotifyCard" style="margin-top:12px">
     <button onclick="openNotifyDepts()" class="iso-dept-entry-btn">
-      <span style="flex:1;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px">
-        <span style="font-size:22px">📨</span>
-        <span>ابلاغ رؤساء الاقسام بنسب الترصد</span>
-      </span>
-      <span style="font-size:18px;flex-shrink:0">‹</span>
+      <span class="iso-btn-ic">📨</span>
+      <span class="iso-btn-lbl">ابلاغ رؤساء الاقسام بنسب الترصد</span>
+      <span class="iso-btn-ar">‹</span>
     </button>
   </div>
 </div>
@@ -9298,39 +9347,33 @@ function refreshIsoForm() {
     return;
   }
 
-  let html = `<div style="display:grid;gap:4px">
-    <div class="iso-row iso-hdr" style="background:#edf2f7;border-radius:8px;padding:8px 10px;font-weight:700;font-size:12px">
-      <div class="iso-dept">القسم</div>
-      <div class="iso-count">الحالات</div>
-      <div class="iso-input" style="text-align:center;width:90px">المعزولون</div>
-      <div class="iso-pct">الالتزام%</div>
-    </div>`;
+  let html = '<table class="iso-tab iso-body"><colgroup><col><col style="width:96px"><col style="width:84px"><col style="width:96px"></colgroup><tbody>';
 
   activeDepts.forEach(dept => {
     const total = totalByDept[dept] || 0;
     const compliant = compliantByDept[dept] || 0;
     const pct = total > 0 ? (compliant / total * 100).toFixed(1) : '0.0';
     const pctClass = parseFloat(pct) >= 85 ? 'pct-ok' : parseFloat(pct) >= 70 ? 'pct-warn' : 'pct-bad';
-    html += `<div class="iso-row">
-      <div class="iso-dept">${dept}</div>
-      <div class="iso-count">${total}</div>
-      <div id="iso_${dept}" style="width:80px;text-align:center;font-weight:700;padding:7px;font-size:13px;background:var(--row-even);border-radius:6px;color:var(--text)">${compliant}</div>
-      <div class="iso-pct ${pctClass}" id="isopct_${dept}">${pct}%</div>
-    </div>`;
+    html += `<tr>
+      <td class="iso-dept" title="${dept}">${dept}</td>
+      <td class="iso-num">${total}</td>
+      <td class="iso-num" id="iso_${dept}">${compliant}</td>
+      <td class="iso-pct ${pctClass}" id="isopct_${dept}">${pct}%</td>
+    </tr>`;
   });
+  html += '</tbody>';
 
   const totalCases = activeDepts.reduce((a,d) => a + (totalByDept[d]||0), 0);
   const totalCompliant = activeDepts.reduce((a,d) => a + (compliantByDept[d]||0), 0);
   const totalPct = totalCases > 0 ? (totalCompliant / totalCases * 100).toFixed(1) : '0.0';
   const totalPctClass = parseFloat(totalPct) >= 85 ? 'pct-ok' : parseFloat(totalPct) >= 70 ? 'pct-warn' : 'pct-bad';
 
-  html += `<div class="iso-row iso-total" style="background:#f0f4f8;border-radius:8px;padding:8px 10px;font-weight:700;margin-top:6px">
-    <div class="iso-dept">الإجمالي</div>
-    <div class="iso-count">${totalCases}</div>
-    <div class="iso-input" style="width:80px;text-align:center">${totalCompliant}</div>
-    <div class="iso-pct ${totalPctClass}">${totalPct}%</div>
-  </div>`;
-  html += '</div>';
+  html += `<tfoot><tr class="iso-total">
+    <td class="iso-dept">الإجمالي</td>
+    <td class="iso-num">${totalCases}</td>
+    <td class="iso-num">${totalCompliant}</td>
+    <td class="iso-pct ${totalPctClass}">${totalPct}%</td>
+  </tr></tfoot></table>`;
   form.innerHTML = html;
 
   // إخفاء أزرار الحفظ — العمود readonly تلقائي
