@@ -3638,13 +3638,18 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
   .mc-btn.save[disabled] { background:var(--border); color:var(--text2); cursor:default; opacity:.8; transform:none; }
   .mc-btn.back { background:transparent; color:var(--text2); border-color:var(--border); font-weight:700; }
-  .mc-btn.del {
-    width:34px; padding:0; font-size:14px; line-height:1;
-    background:rgba(192,57,43,.10); color:var(--danger, #c0392b);
-    border-color:rgba(192,57,43,.38); margin-inline-start:6px;
+  .mc-btn.danger-btn {
+    background:var(--danger, #c0392b); color:#fff; font-weight:800;
+    padding:0 12px; margin-inline-start:6px;
+    box-shadow:0 1px 3px rgba(192,57,43,.35);
   }
-  .mc-btn.del:active { background:rgba(192,57,43,.22); }
+  .mc-btn.danger-btn:active { background:#a5301f; }
   .mc-btn.danger { background:var(--danger, #c0392b); color:#fff; }
+  .mc-conf.strong .mc-conf-card { border:2px solid var(--danger, #c0392b); box-shadow:0 12px 40px rgba(192,57,43,.35); }
+  .mc-conf.strong .mc-conf-ic { font-size:32px; margin-bottom:6px; }
+  .mc-conf.strong .mc-conf-t { color:var(--danger, #c0392b); font-size:15.5px; margin-bottom:8px; }
+  .mc-conf.strong .mc-conf-s { font-size:12px; line-height:1.9; color:var(--text); }
+  .mc-conf.strong .mc-conf-btns .mc-btn.back { order:-1; }
   .mc-conf-s { white-space:pre-line; }
   .mc-conf { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(6,15,26,.55); padding:16px; }
   .mc-conf-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 16px 14px; width:100%; max-width:330px; text-align:center; box-shadow:0 8px 32px rgba(0,0,0,.35); }
@@ -5487,83 +5492,27 @@ function _findActiveCaseInChain(caseRecord) {
 }
 
 // ── تعديل مزرعة إضافية ──────────────────────────────────────
-function editAdditionalCulture(caseId, cultureIdx) {
-  if (!isEditor()) { toast('🚫 ليس لديك صلاحية'); return; }
-  const profile = getIsoProfile(currentYear, currentMonth, caseId);
-  if (!profile || !profile.additionalCultures || !profile.additionalCultures[cultureIdx]) return;
-  const culture = profile.additionalCultures[cultureIdx];
 
-  const overlay = document.createElement('div');
-  overlay.id = 'editCultureOverlay';
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;overflow-y:auto';
-  overlay.innerHTML = `
-    <div style="background:var(--card,#fff);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.3);color:var(--text)">
-      <div style="font-weight:700;font-size:15px;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px">🧫 تعديل المزرعة الإضافية</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> Genus</label>
-          <select id="editC_genus" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">${GENUS.map(g => `<option ${g===culture.genus?'selected':''}>${g}</option>`).join('')}</select>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> Species</label>
-          <select id="editC_species" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">${SPECIES.map(s => `<option ${s===culture.species?'selected':''}>${s}</option>`).join('')}</select>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> نمط المقاومة</label>
-          <select id="editC_resistance" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">${RESISTANCE.map(r => `<option ${r===culture.resistance?'selected':''}>${r}</option>`).join('')}</select>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> نوع العينة</label>
-          <select id="editC_sample" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">${SAMPLES.map(s => `<option ${s===culture.sample?'selected':''}>${s}</option>`).join('')}</select>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> تاريخ المزرعة</label>
-          <input type="date" id="editC_culture_date" value="${culture.culture_date||''}" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)"><span style="color:#c0392b;margin-left:2px">*</span> تاريخ النتيجة</label>
-          <input type="date" id="editC_result_date" value="${culture.result_date||''}" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px;grid-column:1/-1">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)">Resistant</label>
-          <input type="text" id="editC_resistant" value="${culture.resistant||''}" placeholder="المضادات المقاومة" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)">Sensitive</label>
-          <input type="text" id="editC_sensitive" value="${culture.sensitive||''}" placeholder="المضادات الحساسة" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <label style="font-size:11px;font-weight:600;color:var(--text2)">Intermediate</label>
-          <input type="text" id="editC_intermediate" value="${culture.intermediate||''}" placeholder="المضادات المتوسطة" style="width:100%;padding:8px 10px;border:1.5px solid var(--input-border,#d0dce8);border-radius:8px;font-family:inherit;font-size:13px;background:var(--input-bg,#fff);color:var(--text)">
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:16px">
-        <button onclick="saveEditCulture(${caseId}, ${cultureIdx})" style="flex:1;padding:11px;background:#27ae60;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer">💾 حفظ</button>
-        <button onclick="document.getElementById('editCultureOverlay').remove()" style="flex:1;padding:11px;background:transparent;color:var(--text2);border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer">إلغاء</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-}
-
-function saveEditCulture(caseId, cultureIdx) {
+function saveEditCulture(caseId, cultureIdx, vals) {
   const profile = getIsoProfile(currentYear, currentMonth, caseId);
   if (!profile || !profile.additionalCultures) return;
+  const _v = k => (vals && vals[k] != null) ? String(vals[k]) : ((document.getElementById('editC_' + k) || {}).value || '');
   profile.additionalCultures[cultureIdx] = {
     ...profile.additionalCultures[cultureIdx],
-    genus: document.getElementById('editC_genus').value,
-    species: document.getElementById('editC_species').value,
-    resistance: document.getElementById('editC_resistance').value,
-    sample: document.getElementById('editC_sample').value,
-    culture_date: document.getElementById('editC_culture_date').value,
-    result_date: document.getElementById('editC_result_date').value,
-    resistant: document.getElementById('editC_resistant').value,
-    sensitive: document.getElementById('editC_sensitive').value,
-    intermediate: document.getElementById('editC_intermediate').value,
+    genus: _v('genus'),
+    species: _v('species'),
+    resistance: _v('resistance'),
+    sample: _v('sample'),
+    culture_date: _v('culture_date'),
+    result_date: _v('result_date'),
+    resistant: _v('resistant'),
+    sensitive: _v('sensitive'),
+    intermediate: _v('intermediate'),
     editedAt: Date.now()
   };
   saveIsoProfile(currentYear, currentMonth, caseId, profile);
-  document.getElementById('editCultureOverlay').remove();
+  const _oldOv = document.getElementById('editCultureOverlay');
+  if (_oldOv) _oldOv.remove();
   const c = getCases(currentYear, currentMonth).find(x => x.id === caseId);
   if (c) renderIsoPatient(c);
   refreshCaseList();
@@ -6361,12 +6310,12 @@ setInterval(() => {
 }, 500);
 
 // ══════════════════════════════════════════════════════════
-// صفحة الحالة الموحّدة: العرض والتعديل في نفس الصفحة
-// (بدل طبقة «الملف الكامل» + طبقة التعديل المنفصلة)
+// صفحة الحالة الموحّدة + صفحة المزرعة الإضافية
+// نفس المحرّك: كل حقل بوكس مقفول بقلم، والتعديل في مكانه
 // ══════════════════════════════════════════════════════════
 window._mc = null;
 
-var MC_GROUPS = [
+var MC_CASE_GROUPS = [
   { h: '👤 بيانات المريض',    f: ['name', 'file_no', 'age', 'gender', 'diagnosis'] },
   { h: '🏥 الإقامة والمزرعة', f: ['dept', 'admit_date', 'culture_date', 'result_date'] },
   { h: '🧫 الميكروب والعينة', f: ['genus', 'species', 'resistance', 'sample'] },
@@ -6375,7 +6324,7 @@ var MC_GROUPS = [
   { h: '🩸 وضع الحالة',       f: ['case_status'] }
 ];
 
-var MC_F = {
+var MC_CASE_F = {
   name:        { label: 'اسم المريض', t: 'text' },
   file_no:     { label: 'رقم الملف', t: 'number' },
   age:         { label: 'السن', t: 'age' },
@@ -6399,10 +6348,35 @@ var MC_F = {
   case_status: { label: 'وضع الحالة', t: 'sel', src: 'f_case_status' }
 };
 
-var MC_KEYS = Object.keys(MC_F);
-var MC_REQ = ['name','file_no','age','gender','diagnosis','dept','admit_date','culture_date',
+// المزرعة الإضافية: نفس الشكل، حقول أقل
+var AC_GROUPS = [
+  { h: '🧫 الميكروب والعينة', f: ['genus', 'species', 'resistance', 'sample'] },
+  { h: '📅 التواريخ',          f: ['culture_date', 'result_date'] },
+  { h: '💊 المضادات',          f: ['resistant', 'sensitive', 'intermediate'] }
+];
+
+var AC_F = {
+  genus:       { label: 'Genus (الميكروب)', t: 'sel', arr: 'GENUS' },
+  species:     { label: 'Species', t: 'sel', arr: 'SPECIES' },
+  resistance:  { label: 'نمط المقاومة', t: 'sel', arr: 'RESISTANCE' },
+  sample:      { label: 'نوع العينة', t: 'sel', arr: 'SAMPLES' },
+  culture_date:{ label: 'تاريخ المزرعة', t: 'date' },
+  result_date: { label: 'تاريخ النتيجة', t: 'date' },
+  resistant:   { label: 'المضادات المقاومة', t: 'text', wide: 1 },
+  sensitive:   { label: 'Sensitive', t: 'text', wide: 1 },
+  intermediate:{ label: 'Intermediate Sensitivity', t: 'text', wide: 1 }
+};
+
+var MC_CASE_REQ = ['name','file_no','age','gender','diagnosis','dept','admit_date','culture_date',
   'result_date','genus','species','resistance','sample','resistant','devices','risk',
   'blood_culture','case_status'];
+
+function _mcArr(name) {
+  try {
+    var map = { GENUS: GENUS, SPECIES: SPECIES, RESISTANCE: RESISTANCE, SAMPLES: SAMPLES };
+    return map[name] || [];
+  } catch (e) { return []; }
+}
 
 function _mcEsc(v) {
   return (v == null ? '' : String(v)).replace(/[&<>"]/g, function (m) {
@@ -6410,21 +6384,26 @@ function _mcEsc(v) {
   });
 }
 
-// خيارات القائمة بتتأخد من نفس قوائم فورم الإدخال — نفس القيم بالظبط
-function _mcOpts(srcId, cur) {
-  var src = document.getElementById(srcId), out = [];
-  if (src) out = Array.prototype.slice.call(src.options).map(function (o) {
-    return { v: o.value, t: (o.textContent || '').trim() };
-  });
+// خيارات القائمة: من نفس قوائم فورم الإدخال أو من مصفوفة ثابتة
+function _mcOpts(f, cur) {
+  var out = [];
+  if (f.arr) {
+    out = _mcArr(f.arr).map(function (v) { return { v: v, t: v }; });
+  } else if (f.src) {
+    var src = document.getElementById(f.src);
+    if (src) out = Array.prototype.slice.call(src.options).map(function (o) {
+      return { v: o.value, t: (o.textContent || '').trim() };
+    });
+  }
   if (cur && !out.some(function (o) { return o.v === cur; })) out.unshift({ v: cur, t: cur });
   return out;
 }
 
 function _mcDisplay(k) {
-  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  var st = window._mc, f = st.defs[k], v = st.draft[k] || '';
   if (!v) return '';
   if (f.t === 'sel') {
-    var o = _mcOpts(f.src, v).find(function (x) { return x.v === v; });
+    var o = _mcOpts(f, v).find(function (x) { return x.v === v; });
     return o ? o.t : v;
   }
   return v;
@@ -6433,11 +6412,11 @@ function _mcDisplay(k) {
 function _mcChanged() {
   var st = window._mc;
   if (!st) return [];
-  return MC_KEYS.filter(function (k) { return (st.orig[k] || '') !== (st.draft[k] || ''); });
+  return st.keys.filter(function (k) { return (st.orig[k] || '') !== (st.draft[k] || ''); });
 }
 
 function _mcEditorHTML(k) {
-  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  var st = window._mc, f = st.defs[k], v = st.draft[k] || '';
   if (f.t === 'text') {
     return '<input class="mc-inp" data-inp="' + k + '" type="text" value="' + _mcEsc(v) + '">';
   }
@@ -6460,7 +6439,7 @@ function _mcEditorHTML(k) {
     '</div>';
   }
   if (f.t === 'sel') {
-    var opts = _mcOpts(f.src, v).map(function (o) {
+    var opts = _mcOpts(f, v).map(function (o) {
       return '<option value="' + _mcEsc(o.v) + '"' + (o.v === v ? ' selected' : '') + '>' + _mcEsc(o.t) + '</option>';
     }).join('');
     return '<select data-sel="' + k + '" style="width:100%">' + opts + '</select>';
@@ -6469,7 +6448,7 @@ function _mcEditorHTML(k) {
 }
 
 function _mcFieldHTML(k) {
-  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  var st = window._mc, f = st.defs[k], v = st.draft[k] || '';
   var editing = st.editing === k;
   var chg = (st.orig[k] || '') !== v;
   var inner = editing ? _mcEditorHTML(k)
@@ -6485,12 +6464,20 @@ function _mcFieldHTML(k) {
 }
 
 function _mcBarHTML() {
+  var st = window._mc;
   var ed = isEditor();
+  if (st && st.kind === 'culture') {
+    return '<div class="mc-bar">' +
+      (ed ? '<button class="mc-btn save" id="mcSave" disabled>حفظ</button>' : '') +
+      '<div class="mc-bar-mid">مزرعة إضافية</div>' +
+      '<button class="mc-btn back" id="mcBack">إغلاق</button>' +
+    '</div>';
+  }
   return '<div class="mc-bar">' +
     (ed ? '<button class="mc-btn save" id="mcSave" disabled>حفظ التعديلات</button>' : '') +
     '<div class="mc-bar-mid" id="mcBarMid"></div>' +
-    (ed ? '<button class="mc-btn del" id="mcDel" title="حذف الحالة">🗑</button>' : '') +
     '<button class="mc-btn back" id="mcBack">رجوع</button>' +
+    (ed ? '<button class="mc-btn danger-btn" id="mcDel">حذف الحالة</button>' : '') +
   '</div>';
 }
 
@@ -6501,7 +6488,7 @@ function _mcRender() {
   if (!body) return;
   var top = body.scrollTop;
   var html = '';
-  MC_GROUPS.forEach(function (g) {
+  st.groups.forEach(function (g) {
     html += '<div class="mc-grp"><div class="mc-grp-h">' + g.h + '</div><div class="mc-grid">' +
       g.f.map(_mcFieldHTML).join('') + '</div></div>';
   });
@@ -6526,8 +6513,8 @@ function _mcSyncState() {
   if (s) s.disabled = changed.length === 0;
   var mid = document.getElementById('mcBarMid');
   if (mid) {
-    var base = '#' + (st.draft.file_no || st.case.file_no || '—');
-    mid.textContent = changed.length ? (base + ' · ' + changed.length + ' تعديل') : base;
+    if (st.kind === 'culture') mid.textContent = 'مزرعة إضافية';
+    else mid.textContent = '#' + (st.draft.file_no || (st.case && st.case.file_no) || '—');
   }
 }
 
@@ -6548,7 +6535,7 @@ function _mcEndEdit() {
 function _mcToggle(k) {
   var st = window._mc;
   if (!st || st.ro) return;
-  var f = MC_F[k];
+  var f = st.defs[k];
   if (f.t === 'abx') { _mcOpenAbx(k); return; }
   if (st.editing === k) { _mcEndEdit(); return; }
   st.editing = k;
@@ -6565,8 +6552,8 @@ function _mcOpenAbx(k) {
 function _mcBindEditing() {
   var st = window._mc;
   if (!st) return;
-  // عدّاد المضادات: المحرر القديم بيكتب على الخانة المخفية + عرض .abx-display
   ['resistant', 'sensitive', 'intermediate'].forEach(function (k) {
+    if (!st.defs[k] || st.defs[k].t !== 'abx') return;
     var inp = document.getElementById('mc_abx_' + k);
     if (!inp || !inp.parentNode) return;
     var d = inp.parentNode.querySelector('.abx-display');
@@ -6580,7 +6567,7 @@ function _mcBindEditing() {
 
   var k = st.editing;
   if (!k) return;
-  var f = MC_F[k];
+  var f = st.defs[k];
   var box = document.querySelector('#mcBody .mc-f[data-k="' + k + '"]');
   if (!box) return;
 
@@ -6612,7 +6599,6 @@ function _mcBindEditing() {
       _mcSet(k, sel.value);
       _mcEndEdit();
     });
-    // الضغط على القلم بيفتح القائمة على طول
     setTimeout(function () {
       try { if (!_cselOpen || _cselOpen.sel !== sel) _cselToggle(sel); } catch (e) {}
     }, 40);
@@ -6622,6 +6608,7 @@ function _mcBindEditing() {
 function _mcAsk(o) {
   var el = document.getElementById('mcConf');
   if (!el) return;
+  el.classList.toggle('strong', !!o.strong);
   document.getElementById('mcConfT').textContent = o.title || '';
   document.getElementById('mcConfS').textContent = o.sub || '';
   var ok = document.getElementById('mcConfOk');
@@ -6637,12 +6624,11 @@ function _mcAsk(o) {
 
 function _mcAskHide() {
   var el = document.getElementById('mcConf');
-  if (el) el.style.display = 'none';
+  if (el) { el.style.display = 'none'; el.classList.remove('strong'); }
   removeLayer('mcConfirm');
   if (window._mc) pushLayer('casePage', _mcGuard);
 }
 
-// رجوع: لو مفيش تعديلات يقفل، ولو فيه بيسأل الأول
 function _mcRequestClose() {
   var st = window._mc;
   if (!st) return;
@@ -6656,7 +6642,6 @@ function _mcRequestClose() {
   });
 }
 
-// زرار الرجوع في الأندرويد بيمر من هنا كمان
 function _mcGuard() {
   var st = window._mc;
   if (!st) return;
@@ -6672,16 +6657,17 @@ function _mcGuard() {
 
 function _mcDelete() {
   var st = window._mc;
-  if (!st || st.ro) return;
+  if (!st || st.ro || !st.case) return;
   var c = st.case;
   var nm = c.name || '—';
   var fn = c.file_no || '—';
   _mcAsk({
-    title: 'حذف الحالة نهائيًا؟',
-    sub: '«' + nm + '» — ملف #' + fn + '.\nالحذف ما ينفعش يترجع.',
+    strong: true,
+    title: 'حذف نهائي — مفيش رجوع',
+    sub: '«' + nm + '» — ملف #' + fn + '.\n\nهتتشال من بيانات الشهر نهائيًا، ومش هينفع ترجعها ولا فيه نسخة تانية.\n\nلو الحالة جزء من سلسلة نقل، السلسلة هتتعدّل تلقائيًا بعد الحذف.',
     ok: 'احذف نهائيًا',
     okStyle: 'danger',
-    no: 'إلغاء',
+    no: 'إلغاء — سيبها',
     onOk: function () {
       var id = c.id;
       var before = getCases(currentYear, currentMonth).length;
@@ -6708,7 +6694,6 @@ function _mcClose() {
   if (btn) btn.textContent = '✅ حفظ الحالة';
 }
 
-// القيم بتتكتب في فورم الإدخال المخفي، والحفظ يمشي بنفس مسار saveCase القديم
 function _mcWriteForm() {
   var st = window._mc, d = st.draft;
   var set = function (id, v) {
@@ -6767,9 +6752,24 @@ function _mcSave() {
   var changed = _mcChanged();
   if (!changed.length) return;
 
-  var empty = MC_REQ.filter(function (k) { return !(st.draft[k] || '').trim(); });
+  // ── المزرعة الإضافية: نفس دالة الحفظ القديمة، بالقيم الجديدة ──
+  if (st.kind === 'culture') {
+    var vals = {};
+    st.keys.forEach(function (k) { vals[k] = st.draft[k] || ''; });
+    var names = [];
+    changed.forEach(function (k) {
+      var n = st.defs[k].name2 || st.defs[k].label;
+      if (names.indexOf(n) < 0) names.push(n);
+    });
+    _mcClose();
+    saveEditCulture(st.caseId, st.idx, vals);
+    toast('تم تعديل: ' + names.join('، '));
+    return;
+  }
+
+  var empty = MC_CASE_REQ.filter(function (k) { return !(st.draft[k] || '').trim(); });
   if (empty.length) {
-    toast('⚠️ لازم تكمل: ' + empty.map(function (k) { return MC_F[k].label; }).join('، '));
+    toast('⚠️ لازم تكمل: ' + empty.map(function (k) { return st.defs[k].label; }).join('، '));
     return;
   }
 
@@ -6812,29 +6812,19 @@ function _mcSave() {
     return;
   }
 
-  var names = [];
+  var names2 = [];
   changed.forEach(function (k) {
-    var n = MC_F[k].name2 || MC_F[k].label;
-    if (names.indexOf(n) < 0) names.push(n);
+    var n = st.defs[k].name2 || st.defs[k].label;
+    if (names2.indexOf(n) < 0) names2.push(n);
   });
   _mcClose();
-  toast('تم تعديل: ' + names.join('، '));
+  toast('تم تعديل: ' + names2.join('، '));
 }
 
-function openCaseProfile(id) {
-  var c = getCases(currentYear, currentMonth).find(function (x) { return x.id === id; });
-  if (!c) return;
+// هيكل الصفحة: نفس الشكل للحالتين
+function _mcOpenPage(st) {
   if (window._mc) _mcClose();
-
-  var st = { case: c, orig: {}, draft: {}, editing: null, ov: null, ro: !isEditor() };
-  MC_KEYS.forEach(function (k) {
-    var v = (c[k] == null ? '' : String(c[k]));
-    if (k === 'case_status' && !v) v = 'isolated';
-    st.orig[k] = v;
-    st.draft[k] = v;
-  });
   window._mc = st;
-
   var ov = document.createElement('div');
   ov.className = 'mc-ov';
   ov.id = 'mcOv';
@@ -6851,17 +6841,48 @@ function openCaseProfile(id) {
   document.body.appendChild(ov);
   st.ov = ov;
   document.body.classList.add('mc-open');
-
   var back = ov.querySelector('#mcBack');
   if (back) back.onclick = _mcRequestClose;
   var save = ov.querySelector('#mcSave');
   if (save) save.onclick = _mcSave;
   var del = ov.querySelector('#mcDel');
   if (del) del.onclick = _mcDelete;
-
   _mcRender();
   pushLayer('casePage', _mcGuard);
 }
+
+function openCaseProfile(id) {
+  var c = getCases(currentYear, currentMonth).find(function (x) { return x.id === id; });
+  if (!c) return;
+  var defs = MC_CASE_F;
+  var st = { kind: 'case', case: c, orig: {}, draft: {}, editing: null, ov: null, ro: !isEditor(),
+             groups: MC_CASE_GROUPS, defs: defs, keys: Object.keys(defs) };
+  st.keys.forEach(function (k) {
+    var v = (c[k] == null ? '' : String(c[k]));
+    if (k === 'case_status' && !v) v = 'isolated';
+    st.orig[k] = v;
+    st.draft[k] = v;
+  });
+  _mcOpenPage(st);
+}
+
+// المزرعة الإضافية: نفس الصفحة ونفس السلوك
+function openCulturePage(caseId, idx) {
+  if (!isEditor()) { toast('🚫 ليس لديك صلاحية'); return; }
+  var profile = getIsoProfile(currentYear, currentMonth, caseId);
+  if (!profile || !profile.additionalCultures || !profile.additionalCultures[idx]) return;
+  var cu = profile.additionalCultures[idx];
+  var st = { kind: 'culture', case: null, caseId: caseId, idx: idx, orig: {}, draft: {},
+             editing: null, ov: null, ro: false, groups: AC_GROUPS, defs: AC_F, keys: Object.keys(AC_F) };
+  st.keys.forEach(function (k) {
+    var v = (cu[k] == null ? '' : String(cu[k]));
+    st.orig[k] = v;
+    st.draft[k] = v;
+  });
+  _mcOpenPage(st);
+}
+
+function editAdditionalCulture(caseId, idx) { openCulturePage(caseId, idx); }
 
 // رقم الملف: إطار أمبر لما تحذير التكرار يظهر
 (function () {
