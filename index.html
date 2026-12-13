@@ -3654,6 +3654,20 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .mc-f .csel > select { height:26px; }
   .mc-bar { justify-content:center; position:absolute; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom, 0px)); width:calc(100% - 32px); max-width:868px; box-sizing:border-box; min-height:50px; padding:8px 12px; background:linear-gradient(180deg,#f2f7fb 0%,#e4eef7 100%); border:1px solid #c2d3e2; border-radius:14px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 26px rgba(15,42,74,.18), 0 1px 3px rgba(15,42,74,.10), inset 0 1px 0 rgba(255,255,255,.75); }
   .mc-bar-mid { flex:1 1 auto; min-width:0; text-align:center; font-size:10.5px; font-weight:700; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* المزرعة الإضافية: العنوان فوق، والأزرار في آخر الصندوق مش عائمة */
+  .mc-title {
+    display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;
+    color:var(--accent, #1a7fa8); background:#eaf4fa; border:1px solid #cfe3f0;
+    border-radius:10px; padding:7px 10px; margin:0 0 8px;
+  }
+  [data-dark="1"] .mc-title { background:#152b42; border-color:#27455f; color:#8fd3ee; }
+  .mc-bar.mc-bar-inline {
+    position:static; left:auto; right:auto; bottom:auto; transform:none;
+    width:100%; max-width:100%; min-height:0; margin:12px 0 0; padding:0;
+    background:transparent; border:0; box-shadow:none;
+    justify-content:center; gap:10px;
+  }
+  .mc-body.has-inline-bar { padding-bottom:14px; }
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
   .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
@@ -6557,7 +6571,14 @@ function _mcRender() {
     html += '<div class="mc-grp"><div class="mc-grp-h">' + g.h + '</div><div class="mc-grid">' +
       g.f.map(_mcFieldHTML).join('') + '</div></div>';
   });
-  body.innerHTML = html;
+  if (st.kind === 'culture') {
+    body.innerHTML = '<div class="mc-title">🧫 مزرعة إضافية</div>' + html;
+    body.classList.add('has-inline-bar');
+    var barEl = document.querySelector('.mc-bar');
+    if (barEl) { barEl.classList.add('mc-bar-inline'); body.appendChild(barEl); }
+  } else {
+    body.innerHTML = html;
+  }
   body.scrollTop = top;
   Array.prototype.slice.call(body.querySelectorAll('[data-pen]')).forEach(function (b) {
     b.onclick = function () { _mcToggle(b.getAttribute('data-pen')); };
