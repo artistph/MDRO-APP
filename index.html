@@ -3607,7 +3607,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 
   /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
-  body.layer-open #installBanner {
+  body.layer-open #installBanner,
+  body.entry-open #installBanner {
     transform: translateX(-50%) translateY(180%) !important;
     opacity: 0 !important; pointer-events: none !important;
     transition: transform .2s ease, opacity .2s ease;
@@ -6109,7 +6110,8 @@ function _cselToggle(sel) {
     panel.classList.add('sheet');
     panel.style.left = '8px';
     panel.style.right = '8px';
-    panel.style.bottom = 'calc(8px + env(safe-area-inset-bottom, 0px))';
+    panel.style.top = '50%';
+    panel.style.transform = 'translateY(-50%)';
     panel.style.maxHeight = Math.round(window.innerHeight * 0.70) + 'px';
   } else {
     const maxH = 360;
@@ -11481,6 +11483,7 @@ function switchTab(name) {
 
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
+  document.body.classList.toggle('entry-open', name === 'entry');
 
   // تحديث الأزرار — زرار البحث دايماً مش active
   document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
