@@ -3661,8 +3661,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   @media (min-width:700px) {
     .mc-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
     .mc-f.wide { grid-column:1/-1; }
-    .mc-body { padding-left:16px; padding-right:16px; }
-    .mc-ov { max-width:none; }
+    /* نفس عمود التطبيق (900px) في المنتصف زي صفحة الدخول وقائمة الحالات */
+    .mc-body { padding-left:16px; padding-right:16px; width:100%; max-width:900px; margin:0 auto; }
+    .mc-bar {
+      padding-left:max(11px, calc((100% - 900px) / 2 + 16px));
+      padding-right:max(11px, calc((100% - 900px) / 2 + 16px));
+    }
   }
 
   /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
@@ -3842,17 +3846,30 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     border: 1px solid rgba(47,197,224,.32); border-radius: 999px; padding: 1px 6px;
   }
   @media (min-width: 700px) {
-    .case-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
-    .cr-l1, .cr-l2 { display: contents; }
-    .cr-file {
-      display: block; order: 1; flex: 0 0 auto; min-width: 54px;
-      font-size: 11.5px; font-weight: 800; color: var(--text2, #6b7f96);
+    /* نفس ترتيب الموبايل: سطر للاسم، وسطر للحقول، ورقم الملف على اليمين واضح */
+    .case-row {
+      display: grid; grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 14px; row-gap: 3px; align-items: center; padding: 10px 14px;
     }
-    .cr-date { display: block; order: 2; flex: 0 0 auto; min-width: 84px; font-size: 11.5px; color: var(--text2, #6b7f96); }
-    .cr-name { order: 3; flex: 0 1 auto; max-width: 32%; }
-    .cr-dept { order: 4; flex: 1 1 auto; }
-    .cr-micro { order: 5; flex: 0 0 auto; max-width: 26%; }
-    .cr-spec { order: 6; flex: 0 0 auto; max-width: 20%; }
+    .cr-file {
+      display: block; grid-column: 1; grid-row: 1 / span 2; align-self: center; justify-self: start;
+      font-size: 14px; font-weight: 800; color: var(--text, #1a2535); letter-spacing: .2px;
+      background: rgba(26,127,168,.10); border: 1px solid rgba(26,127,168,.30);
+      border-radius: 9px; padding: 4px 11px; white-space: nowrap;
+    }
+    [data-dark="1"] .cr-file { background: rgba(127,215,239,.14); border-color: rgba(127,215,239,.34); color: #eaf6fb; }
+    .cr-l1 { grid-column: 2; grid-row: 1; }
+    .cr-l2 { grid-column: 2; grid-row: 2; margin-top: 0; flex-wrap: nowrap; }
+    .cr-date { display: none; }
+    .cr-name { max-width: none; font-size: 14px; }
+    .cr-dept { flex: 0 1 auto; }
+    .cr-micro { flex: 0 1 auto; max-width: 42%; }
+    .cr-spec { flex: 0 1 auto; max-width: 28%; }
+    .cr-status {
+      flex: 0 0 auto; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+      background: rgba(192,57,43,.12); border: 1px solid rgba(192,57,43,.34); color: #a5301f;
+    }
+    [data-dark="1"] .cr-status { background: rgba(255,138,128,.16); border-color: rgba(255,138,128,.38); color: #ffb3ac; }
     .cr-micro.cx-hidden, .cr-spec.cx-hidden { display: block; }
   }
 
@@ -6062,12 +6079,15 @@ function refreshCaseList() {
     const micro = [c.genus, c.species].filter(Boolean).join(' ');
     const date  = c.culture_date || c.admit_date || '';
     const tag   = extra ? '<span class="case-tag">🧫 إضافية</span>' : '';
+    const _stLbl = { death_before: 'وفاة قبل النتيجة', discharge_before: 'خروج قبل النتيجة', continue_elsewhere: 'مستكملة بقسم آخر' };
+    const stChip = _stLbl[c.case_status] ? '<span class="cr-status">' + esc(_stLbl[c.case_status]) + '</span>' : '';
     const open  = extra
       ? 'editAdditionalCulture(' + extra.caseId + ',' + extra.idx + ')'
       : 'openCaseProfile(' + c.id + ')';
     return '<div class="case-row" onclick="' + open + '" title="افتح ملف الحالة">' +
         '<div class="cr-l1"><span class="cr-name">' + esc(c.name) + '</span>' + tag + '</div>' +
         '<div class="cr-l2">' +
+          stChip +
           '<span class="cr-file">#' + esc(c.file_no) + '</span>' +
           '<span class="cr-date">' + esc(date) + '</span>' +
           '<span class="cr-dept">' + esc(c.dept) + '</span>' +
