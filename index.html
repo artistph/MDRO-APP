@@ -3677,7 +3677,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
   /* التلاتة بنفس المقاس في الشريط */
-  .mc-bar .mc-btn { flex:1 1 0; min-width:0; max-width:150px; height:40px; padding:0 8px; font-size:12.5px; margin-inline-start:0; }
+  .mc-bar .mc-btn { flex:1 1 0; min-width:0; max-width:150px; height:40px; padding:0 6px; font-size:12px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-inline-start:0; }
   .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
   .mc-btn.save[disabled] { background:var(--border); color:var(--text2); cursor:default; opacity:.8; transform:none; }
   .mc-btn.back { background:var(--input-bg, #fff); color:var(--text, #1a2535); border:1.5px solid var(--border, #d0dce8); font-weight:800; }
