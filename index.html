@@ -942,8 +942,10 @@ header { padding: 17px 14px; }
     font-size: 13px;
     font-weight: 600;
     transition: transform .3s;
-    z-index: 999;
-    white-space: nowrap;
+    z-index: 10050;
+    max-width: 90vw;
+    white-space: normal;
+    text-align: center;
   }
   #toast.show { transform: translateX(-50%) translateY(0); }
 
@@ -3606,8 +3608,52 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .csel-opt.sel { font-weight: 800; }
 
 
+  /* ═══ صفحة الحالة الموحّدة: عرض + تعديل في مكانه ═══ */
+  .mc-ov { position:fixed; inset:0; z-index:9300; background:var(--bg); display:flex; flex-direction:column; direction:rtl; font-family:inherit; }
+  .mc-body { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:9px 9px calc(60px + env(safe-area-inset-bottom, 0px)); }
+  .mc-grp { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 9px 9px; margin-bottom:8px; box-shadow:var(--shadow); }
+  .mc-grp-h { display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:var(--text); margin:1px 2px 7px; }
+  .mc-grid { display:grid; grid-template-columns:1fr; gap:6px; }
+  .mc-f { display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--input-bg); border-radius:10px; padding:5px 7px 5px 9px; min-height:42px; position:relative; transition:background .15s ease, border-color .15s ease; }
+  .mc-f-main { flex:1 1 auto; min-width:0; }
+  .mc-lbl { display:block; font-size:9.5px; font-weight:700; color:var(--text2); line-height:1.5; }
+  .mc-val { font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.6; }
+  .mc-val.ph { color:var(--text2); font-weight:600; font-style:italic; }
+  .mc-pen { flex:none; width:29px; height:29px; border-radius:9px; border:1px solid rgba(26,127,168,.32); background:rgba(26,127,168,.10); color:var(--accent); font-size:12.5px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; font-family:inherit; transition:transform .1s ease, background .15s ease; }
+  .mc-pen:active { transform:scale(.93); }
+  .mc-pen.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .mc-f.editing { border-color:var(--accent); box-shadow:0 0 0 2px rgba(26,127,168,.16); background:var(--card); }
+  .mc-f.chg { background:rgba(47,197,224,.10); border-color:rgba(26,127,168,.45); }
+  .mc-f.chg::before { content:''; position:absolute; top:6px; left:6px; width:5px; height:5px; border-radius:50%; background:var(--accent); }
+  .mc-f.chg .mc-lbl { color:var(--accent); }
+  .mc-inp { width:100%; box-sizing:border-box; border:0; background:transparent; color:var(--text); font-family:inherit; font-size:13px; font-weight:700; padding:0; outline:none; }
+  .mc-inp::placeholder { color:var(--text2); font-weight:500; }
+  .mc-f .csel > .csel-btn { border-radius:7px; font-weight:700; }
+  .mc-f .csel > select { height:26px; }
+  .mc-bar { position:absolute; left:0; right:0; bottom:0; height:calc(50px + env(safe-area-inset-bottom, 0px)); padding:0 11px env(safe-area-inset-bottom, 0px); box-sizing:border-box; background:var(--card); border-top:1px solid var(--border); display:flex; align-items:center; gap:8px; box-shadow:0 -4px 14px rgba(15,42,74,.08); }
+  .mc-bar-mid { flex:1 1 auto; min-width:0; text-align:center; font-size:10.5px; font-weight:700; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
+  .mc-btn:active { transform:scale(.97); }
+  .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
+  .mc-btn.save[disabled] { background:var(--border); color:var(--text2); cursor:default; opacity:.8; transform:none; }
+  .mc-btn.back { background:transparent; color:var(--text2); border-color:var(--border); font-weight:700; }
+  .mc-conf { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(6,15,26,.55); padding:16px; }
+  .mc-conf-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 16px 14px; width:100%; max-width:330px; text-align:center; box-shadow:0 8px 32px rgba(0,0,0,.35); }
+  .mc-conf-ic { font-size:26px; line-height:1; margin-bottom:8px; }
+  .mc-conf-t { font-size:14px; font-weight:800; color:var(--text); margin-bottom:5px; }
+  .mc-conf-s { font-size:11.5px; color:var(--text2); line-height:1.7; margin-bottom:14px; }
+  .mc-conf-btns { display:flex; gap:8px; }
+  .mc-conf-btns .mc-btn { flex:1 1 0; height:36px; }
+  @media (min-width:700px) {
+    .mc-grid { grid-template-columns:1fr 1fr; }
+    .mc-f.wide { grid-column:1/-1; }
+    .mc-body { padding-left:16px; padding-right:16px; }
+    .mc-ov { max-width:none; }
+  }
+
   /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
   body.layer-open #installBanner,
+  body.mc-open #installBanner,
   body.entry-open #installBanner {
     transform: translateX(-50%) translateY(180%) !important;
     opacity: 0 !important; pointer-events: none !important;
@@ -6157,15 +6203,18 @@ function _cselToggle(sel) {
     // الوسطنة على المساحة الحرة بين الشريطين الثابتين (الهيدر + شريط الحفظ)، مش على الشاشة كلها
     const navEl = document.querySelector('.nav');
     const navRect = navEl ? navEl.getBoundingClientRect() : null;
-    const topEdge = navRect && navRect.height ? Math.max(0, Math.round(navRect.bottom)) : 0;
-    const footEl = document.getElementById('entryFooter');
+    const mcBarEl = document.querySelector('.mc-bar');
+    const inMcPage = !!(mcBarEl && mcBarEl.offsetHeight);
+    const topEdge = inMcPage ? 0 : (navRect && navRect.height ? Math.max(0, Math.round(navRect.bottom)) : 0);
+    const footEl = inMcPage ? mcBarEl : document.getElementById('entryFooter');
     const footRect = footEl ? footEl.getBoundingClientRect() : null;
     const footShown = !!(footRect && footRect.height > 0 && getComputedStyle(footEl).display !== 'none');
     const bottomEdge = footShown ? Math.round(footRect.top) : window.innerHeight;
     const freeArea = Math.max(180, bottomEdge - topEdge);
     panel.style.top = Math.round(topEdge + freeArea / 2) + 'px';
     panel.style.transform = 'translateY(-50%)';
-    panel.style.maxHeight = Math.round(freeArea - 16) + 'px';
+    // في صفحة الحالة الموحّدة الشريط العلوي مش موجود، فالشيت بياخد ٧٠٪ من المساحة الحرة
+    panel.style.maxHeight = Math.round(inMcPage ? Math.min(freeArea - 16, freeArea * 0.7) : freeArea - 16) + 'px';
   } else {
     const maxH = 360;
     const below = window.innerHeight - r.bottom - 8;
@@ -6273,178 +6322,479 @@ setInterval(() => {
 }, 500);
 
 // ══════════════════════════════════════════════════════════
-// طبقات الحالة: الملف الكامل (قراءة + تعديل الحقول الناقصة)
-// والتعديل الكامل في نفس المكان — بدون تغيير التاب
+// صفحة الحالة الموحّدة: العرض والتعديل في نفس الصفحة
+// (بدل طبقة «الملف الكامل» + طبقة التعديل المنفصلة)
 // ══════════════════════════════════════════════════════════
-window._caseLayerEl = null;
+window._mc = null;
 
-window._caseLayers = [];
-function _caseLayerOpen(opts) {
-  const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:var(--bg,#f4f7fb);z-index:' + (9300 + window._caseLayers.length) + ';display:flex;flex-direction:column;direction:rtl;font-family:inherit';
-  const back = opts.back === false ? '' :
-    '<button data-act="back" style="flex:none;height:34px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">‹ رجوع</button>';
-  ov.innerHTML =
-    '<div style="flex:0 0 auto;background:var(--primary,#0f2a4a);padding:9px 12px;display:flex;align-items:center;gap:10px">' +
-      back +
-      '<div style="flex:1 1 auto;min-width:0">' +
-        '<div style="font-size:13.5px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (opts.title || '') + '</div>' +
-        (opts.sub ? '<div style="font-size:10.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + opts.sub + '</div>' : '') +
-      '</div>' +
-      '<button data-act="cancel" style="flex:none;height:34px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">إلغاء</button>' +
-    '</div>' +
-    '<div class="case-layer-body" style="flex:1 1 auto;overflow-y:auto;padding:12px 12px 96px"></div>' +
-    '<div class="case-layer-foot" style="position:absolute;left:0;right:0;bottom:0;background:var(--card,#fff);border-top:1px solid var(--border,#d0dce8);padding:8px 14px;display:flex;justify-content:flex-start">' +
-      '<div style="display:flex;gap:8px;align-items:center;width:100%;max-width:560px;margin:0 auto">' + (opts.footer || '') + '</div>' +
-    '</div>';
-  document.body.appendChild(ov);
-  const b = ov.querySelector('[data-act="back"]'); if (b) b.onclick = () => _caseLayerClose();
-  const c = ov.querySelector('[data-act="cancel"]'); if (c) c.onclick = () => _caseLayerClose();
-  const _lid = 'caseLayer-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-  ov._lid = _lid;
-  window._caseLayers.push(ov);
-  window._caseLayerEl = ov;
-  pushLayer(_lid, function () { _caseLayerClose(ov); });
-  return ov;
-}
+var MC_GROUPS = [
+  { h: '👤 بيانات المريض',    f: ['name', 'file_no', 'age', 'gender', 'diagnosis'] },
+  { h: '🏥 الإقامة والمزرعة', f: ['dept', 'admit_date', 'culture_date', 'result_date'] },
+  { h: '🧫 الميكروب والعينة', f: ['genus', 'species', 'resistance', 'sample'] },
+  { h: '💊 المضادات',         f: ['resistant', 'sensitive', 'intermediate'] },
+  { h: '⚠️ عوامل الخطورة',    f: ['devices', 'risk', 'blood_culture', 'prev_culture_date'] },
+  { h: '🩸 وضع الحالة',       f: ['case_status'] }
+];
 
-function _caseLayerClose(target) {
-  const ov = target || window._caseLayers[window._caseLayers.length - 1];
-  if (!ov) return;
-  if (ov._movedCard) {
-    const tab = document.getElementById('tab-entry');
-    const foot = document.getElementById('entryFooter');
-    if (ov._cardTitle) { const t = ov._movedCard.querySelector('.card-title'); if (t) t.innerHTML = ov._cardTitle; }
-    if (tab) { if (foot) tab.insertBefore(ov._movedCard, foot); else tab.appendChild(ov._movedCard); }
-    ov._movedCard.style.margin = '';
-  }
-  const i = window._caseLayers.indexOf(ov);
-  if (i >= 0) window._caseLayers.splice(i, 1);
-  if (ov.parentNode) ov.parentNode.removeChild(ov);
-  removeLayer(ov._lid);
-  window._caseLayerEl = window._caseLayers[window._caseLayers.length - 1] || null;
-}
+var MC_F = {
+  name:        { label: 'اسم المريض', t: 'text' },
+  file_no:     { label: 'رقم الملف', t: 'number' },
+  age:         { label: 'السن', t: 'age' },
+  gender:      { label: 'الجنس', t: 'sel', src: 'f_gender' },
+  diagnosis:   { label: 'التشخيص', t: 'text', wide: 1 },
+  dept:        { label: 'القسم', t: 'sel', src: 'f_dept' },
+  admit_date:  { label: 'تاريخ الدخول', t: 'date' },
+  culture_date:{ label: 'تاريخ سحب المزرعة', t: 'date' },
+  result_date: { label: 'تاريخ ظهور النتيجة', t: 'date' },
+  genus:       { label: 'Genus (الميكروب)', t: 'sel', src: 'f_genus', name2: 'الميكروب' },
+  species:     { label: 'Species', t: 'sel', src: 'f_species', name2: 'الميكروب' },
+  resistance:  { label: 'نمط المقاومة', t: 'sel', src: 'f_resistance' },
+  sample:      { label: 'نوع العينة', t: 'sel', src: 'f_sample' },
+  resistant:   { label: 'المضادات المقاومة', t: 'abx', wide: 1 },
+  sensitive:   { label: 'Sensitive', t: 'abx', wide: 1 },
+  intermediate:{ label: 'Intermediate Sensitivity', t: 'abx', wide: 1 },
+  devices:     { label: 'أجهزة اختراقية', t: 'sel', src: 'f_devices' },
+  risk:        { label: 'عوامل الخطورة', t: 'sel', src: 'f_risk' },
+  blood_culture: { label: 'مزرعة دم خلال ١٤ يوم', t: 'sel', src: 'f_blood_culture' },
+  prev_culture_date: { label: 'تاريخ مزرعة الدم السابقة', t: 'date' },
+  case_status: { label: 'وضع الحالة', t: 'sel', src: 'f_case_status' }
+};
 
-// ── التعديل الكامل: نفس فورم الإدخال، جوّه طبقة، والتاب ما بيتغيرش ──
-function openEditLayer(id) {
-  if (!isEditor()) { toast('🚫 ليس لديك صلاحية لتعديل البيانات'); return; }
-  const c = getCases(currentYear, currentMonth).find(x => x.id === id);
-  if (!c) return;
-  const ov = _caseLayerOpen({
-    title: 'تعديل الحالة — ' + (c.name || ''),
-    sub: 'ملف ' + (c.file_no || '—') + ' · ' + (c.dept || ''),
-    footer: '<button class="btn btn-success btn-save" onclick="_saveFromLayer()">✅ حفظ</button>' +
-            '<button class="btn btn-outline" onclick="_caseLayerClose()">إلغاء</button>'
+var MC_KEYS = Object.keys(MC_F);
+var MC_REQ = ['name','file_no','age','gender','diagnosis','dept','admit_date','culture_date',
+  'result_date','genus','species','resistance','sample','resistant','devices','risk',
+  'blood_culture','case_status'];
+
+function _mcEsc(v) {
+  return (v == null ? '' : String(v)).replace(/[&<>"]/g, function (m) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m];
   });
-  const body = ov.querySelector('.case-layer-body');
-  body.classList.add('case-form-scope');
-  const card = document.querySelector('#tab-entry .card');
-  if (card) {
-    card.style.margin = '0';
-    const ttl = card.querySelector('.card-title');
-    if (ttl) { ov._cardTitle = ttl.innerHTML; ttl.innerHTML = '<span class="icon">✏️</span> تعديل حالة'; }
-    body.appendChild(card);
-    ov._movedCard = card;
-  }
-  _fillCaseForm(c);
 }
 
-function _saveFromLayer() {
-  saveCase();
-  setTimeout(() => {
-    const w = document.getElementById('fileNoDuplicateWarning');
-    const a = document.getElementById('entryAlert');
-    const blocked = (w && getComputedStyle(w).display !== 'none') || (a && a.style.display === 'block');
-    if (!blocked) _caseLayerClose();
-  }, 320);
-}
-
-// ── الملف الكامل للحالة ──
-function openCaseProfile(id) {
-  const c = getCases(currentYear, currentMonth).find(x => x.id === id);
-  if (!c) return;
-  const esc = v => (v == null ? '' : String(v)).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-  const row = (l, v) => '<div class="iso-info-row"><span class="label">' + l + '</span><span class="value">' + (v ? esc(v) : '—') + '</span></div>';
-  const micro = [c.genus, c.species].filter(Boolean).join(' ');
-  const abx = (key, label) =>
-    '<div class="field" style="grid-column:1/-1">' +
-      '<label>' + label + '</label>' +
-      '<div class="abx-field-wrap">' +
-        '<div class="abx-display" onclick="_abxProfilePick(\'' + key + '\')">' + (c[key] ? esc(c[key]) : 'اضغط لاختيار المضادات...') + '</div>' +
-        '<input type="hidden" id="pf_' + key + '" value="' + esc(c[key] || '') + '">' +
-      '</div>' +
-    '</div>';
-  const body =
-    '<div class="card" style="margin-bottom:10px">' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
-        '<div style="flex:1 1 auto;font-weight:800;font-size:13.5px;color:var(--text)">📋 الملف الكامل</div>' +
-        (isEditor() ? '<button onclick="openEditLayer(' + c.id + ')" style="flex:none;height:32px;padding:0 12px;border-radius:9px;border:0;background:var(--accent,#1a7fa8);color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">✏️ تعديل</button>' : '') +
-      '</div>' +
-      row('الاسم', c.name) + row('رقم الملف', c.file_no) + row('القسم', c.dept) +
-      row('العمر', c.age) + row('الجنس', c.gender) + row('التشخيص', c.diagnosis) + row('تاريخ الدخول', c.admit_date) +
-    '</div>' +
-    '<div class="card" style="margin-bottom:10px">' +
-      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:6px">🧫 الميكروب والعينة</div>' +
-      row('الميكروب', micro) + row('نمط المقاومة', c.resistance) + row('نوع العينة', c.sample) +
-      row('تاريخ سحب المزرعة', c.culture_date) + row('تاريخ ظهور النتيجة', c.result_date) +
-    '</div>' +
-    '<div class="card" style="margin-bottom:10px">' +
-      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:8px">💊 المضادات</div>' +
-      '<div class="form-grid" style="grid-template-columns:1fr">' +
-        abx('resistant', 'المضادات المقاومة (Resistant)') +
-        abx('sensitive', 'Sensitive') +
-        abx('intermediate', 'Intermediate Sensitivity') +
-      '</div>' +
-    '</div>' +
-    '<div class="card">' +
-      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:8px">🩸 مزرعة الدم وحالة العزل</div>' +
-      '<div class="form-grid">' +
-        '<div class="field"><label>مزرعة دم بنفس الميكروب خلال ١٤ يوم</label>' +
-          '<select id="pf_blood_culture"><option value="">-- اختر --</option><option' + (c.blood_culture === 'نعم' ? ' selected' : '') + '>نعم</option><option' + (c.blood_culture === 'لا' ? ' selected' : '') + '>لا</option></select></div>' +
-        '<div class="field"><label>تاريخ مزرعة الدم السابقة</label>' +
-          '<input type="date" id="pf_prev_culture_date" value="' + esc(c.prev_culture_date || '') + '"></div>' +
-        '<div class="field" style="grid-column:1/-1"><label>وضع الحالة</label>' +
-          '<select id="pf_case_status">' +
-            '<option value="isolated"' + (c.case_status === 'isolated' ? ' selected' : '') + '>موجودة وتم عزلها</option>' +
-            '<option value="death_before"' + (c.case_status === 'death_before' ? ' selected' : '') + '>وفاة قبل ظهور النتيجة</option>' +
-            '<option value="discharge_before"' + (c.case_status === 'discharge_before' ? ' selected' : '') + '>خروج قبل ظهور النتيجة</option>' +
-          '</select></div>' +
-      '</div>' +
-    '</div>';
-
-  const ov = _caseLayerOpen({
-    title: '👤 ' + (c.name || ''),
-    sub: 'ملف ' + (c.file_no || '—') + ' · ' + (c.dept || ''),
-    footer: '<button class="btn btn-success btn-save" onclick="saveCaseProfile(' + c.id + ')">✅ حفظ</button>' +
-            '<button class="btn btn-outline" onclick="_caseLayerClose()">إلغاء</button>'
+// خيارات القائمة بتتأخد من نفس قوائم فورم الإدخال — نفس القيم بالظبط
+function _mcOpts(srcId, cur) {
+  var src = document.getElementById(srcId), out = [];
+  if (src) out = Array.prototype.slice.call(src.options).map(function (o) {
+    return { v: o.value, t: (o.textContent || '').trim() };
   });
-  ov.querySelector('.case-layer-body').innerHTML = body;
-  ov._caseLayerBody = ov.querySelector('.case-layer-body');
+  if (cur && !out.some(function (o) { return o.v === cur; })) out.unshift({ v: cur, t: cur });
+  return out;
 }
 
-function _abxProfilePick(key) {
-  const el = document.getElementById('pf_' + key);
+function _mcDisplay(k) {
+  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  if (!v) return '';
+  if (f.t === 'sel') {
+    var o = _mcOpts(f.src, v).find(function (x) { return x.v === v; });
+    return o ? o.t : v;
+  }
+  return v;
+}
+
+function _mcChanged() {
+  var st = window._mc;
+  if (!st) return [];
+  return MC_KEYS.filter(function (k) { return (st.orig[k] || '') !== (st.draft[k] || ''); });
+}
+
+function _mcEditorHTML(k) {
+  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  if (f.t === 'text') {
+    return '<input class="mc-inp" data-inp="' + k + '" type="text" value="' + _mcEsc(v) + '">';
+  }
+  if (f.t === 'number') {
+    return '<input class="mc-inp" data-inp="' + k + '" type="number" inputmode="numeric" value="' + _mcEsc(v) + '">';
+  }
+  if (f.t === 'date') {
+    return '<input class="mc-inp" data-inp="' + k + '" type="date" value="' + _mcEsc(v) + '">';
+  }
+  if (f.t === 'age') {
+    var m = String(v).match(/^(\d+(?:\.\d+)?)\s*(سنة|شهر|يوم)?$/);
+    var num = m ? m[1] : v;
+    var unit = (m && m[2]) || 'سنة';
+    var units = ['سنة', 'شهر', 'يوم'].map(function (u) {
+      return '<option' + (u === unit ? ' selected' : '') + '>' + u + '</option>';
+    }).join('');
+    return '<div style="display:flex;gap:6px;align-items:center">' +
+      '<input class="mc-inp" data-age="num" type="number" inputmode="numeric" value="' + _mcEsc(num) + '" style="flex:1 1 auto;min-width:0">' +
+      '<div style="flex:0 0 74px"><select data-age="unit" style="width:100%">' + units + '</select></div>' +
+    '</div>';
+  }
+  if (f.t === 'sel') {
+    var opts = _mcOpts(f.src, v).map(function (o) {
+      return '<option value="' + _mcEsc(o.v) + '"' + (o.v === v ? ' selected' : '') + '>' + _mcEsc(o.t) + '</option>';
+    }).join('');
+    return '<select data-sel="' + k + '" style="width:100%">' + opts + '</select>';
+  }
+  return '';
+}
+
+function _mcFieldHTML(k) {
+  var st = window._mc, f = MC_F[k], v = st.draft[k] || '';
+  var editing = st.editing === k;
+  var chg = (st.orig[k] || '') !== v;
+  var inner = editing ? _mcEditorHTML(k)
+    : '<div class="mc-val' + (v ? '' : ' ph') + '">' + _mcEsc(v ? _mcDisplay(k) : '—') + '</div>';
+  var pen = st.ro ? '' : '<button class="mc-pen' + (editing ? ' on' : '') + '" data-pen="' + k + '">' + (editing ? '✓' : '✏️') + '</button>';
+  var abxHidden = f.t === 'abx'
+    ? '<div class="abx-field-wrap" style="display:none"><div class="abx-display"></div>' +
+      '<input type="hidden" id="mc_abx_' + k + '" value="' + _mcEsc(v) + '"></div>'
+    : '';
+  return '<div class="mc-f' + (chg ? ' chg' : '') + (editing ? ' editing' : '') + (f.wide ? ' wide' : '') + '" data-k="' + k + '">' +
+    '<div class="mc-f-main"><span class="mc-lbl">' + f.label + '</span>' + inner + abxHidden + '</div>' + pen +
+  '</div>';
+}
+
+function _mcBarHTML() {
+  var ed = isEditor();
+  return '<div class="mc-bar">' +
+    (ed ? '<button class="mc-btn save" id="mcSave" disabled>حفظ التعديلات</button>' : '') +
+    '<div class="mc-bar-mid" id="mcBarMid"></div>' +
+    '<button class="mc-btn back" id="mcBack">رجوع</button>' +
+  '</div>';
+}
+
+function _mcRender() {
+  var st = window._mc;
+  if (!st) return;
+  var body = document.getElementById('mcBody');
+  if (!body) return;
+  var top = body.scrollTop;
+  var html = '';
+  MC_GROUPS.forEach(function (g) {
+    html += '<div class="mc-grp"><div class="mc-grp-h">' + g.h + '</div><div class="mc-grid">' +
+      g.f.map(_mcFieldHTML).join('') + '</div></div>';
+  });
+  body.innerHTML = html;
+  body.scrollTop = top;
+  Array.prototype.slice.call(body.querySelectorAll('[data-pen]')).forEach(function (b) {
+    b.onclick = function () { _mcToggle(b.getAttribute('data-pen')); };
+  });
+  _mcSyncState();
+  _mcBindEditing();
+}
+
+function _mcSyncState() {
+  var st = window._mc;
+  if (!st) return;
+  var changed = _mcChanged();
+  Array.prototype.slice.call(document.querySelectorAll('#mcBody .mc-f')).forEach(function (el) {
+    var k = el.getAttribute('data-k');
+    el.classList.toggle('chg', (st.orig[k] || '') !== (st.draft[k] || ''));
+  });
+  var s = document.getElementById('mcSave');
+  if (s) s.disabled = changed.length === 0;
+  var mid = document.getElementById('mcBarMid');
+  if (mid) {
+    var base = '#' + (st.draft.file_no || st.case.file_no || '—') + ' · ' + (st.draft.dept || st.case.dept || '');
+    mid.textContent = changed.length ? (base + ' · ' + changed.length + ' تعديل') : base;
+  }
+}
+
+function _mcSet(k, v) {
+  var st = window._mc;
+  if (!st) return;
+  st.draft[k] = (v == null ? '' : String(v));
+  _mcSyncState();
+}
+
+function _mcEndEdit() {
+  var st = window._mc;
+  if (!st) return;
+  st.editing = null;
+  _mcRender();
+}
+
+function _mcToggle(k) {
+  var st = window._mc;
+  if (!st || st.ro) return;
+  var f = MC_F[k];
+  if (f.t === 'abx') { _mcOpenAbx(k); return; }
+  if (st.editing === k) { _mcEndEdit(); return; }
+  st.editing = k;
+  _mcRender();
+}
+
+function _mcOpenAbx(k) {
+  var inp = document.getElementById('mc_abx_' + k);
+  if (!inp) return;
+  window._abxExternalField = inp;
+  openAbxPicker(k);
+}
+
+function _mcBindEditing() {
+  var st = window._mc;
+  if (!st) return;
+  // عدّاد المضادات: المحرر القديم بيكتب على الخانة المخفية + عرض .abx-display
+  ['resistant', 'sensitive', 'intermediate'].forEach(function (k) {
+    var inp = document.getElementById('mc_abx_' + k);
+    if (!inp || !inp.parentNode) return;
+    var d = inp.parentNode.querySelector('.abx-display');
+    if (!d) return;
+    new MutationObserver(function () {
+      if (!window._mc) return;
+      _mcSet(k, inp.value);
+      _mcRender();
+    }).observe(d, { childList: true, characterData: true, subtree: true });
+  });
+
+  var k = st.editing;
+  if (!k) return;
+  var f = MC_F[k];
+  var box = document.querySelector('#mcBody .mc-f[data-k="' + k + '"]');
+  if (!box) return;
+
+  var inp = box.querySelector('[data-inp]');
+  if (inp) {
+    inp.addEventListener('input', function () { _mcSet(k, inp.value); });
+    inp.addEventListener('change', function () { _mcSet(k, inp.value); });
+    try { inp.focus({ preventScroll: true }); } catch (e) {}
+    if (f.t === 'date' && inp.showPicker) { try { inp.showPicker(); } catch (e) {} }
+  }
+
+  var ageNum = box.querySelector('[data-age="num"]');
+  var ageUnit = box.querySelector('[data-age="unit"]');
+  if (ageNum && ageUnit) {
+    var syncAge = function () {
+      var n = (ageNum.value || '').trim();
+      _mcSet('age', n ? (n + ' ' + ageUnit.value) : '');
+    };
+    ageNum.addEventListener('input', syncAge);
+    _cselEnhance(ageUnit);
+    ageUnit.addEventListener('change', syncAge);
+    try { ageNum.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  var sel = box.querySelector('select[data-sel]');
+  if (sel) {
+    _cselEnhance(sel);
+    sel.addEventListener('change', function () {
+      _mcSet(k, sel.value);
+      _mcEndEdit();
+    });
+    // الضغط على القلم بيفتح القائمة على طول
+    setTimeout(function () {
+      try { if (!_cselOpen || _cselOpen.sel !== sel) _cselToggle(sel); } catch (e) {}
+    }, 40);
+  }
+}
+
+function _mcAsk(o) {
+  var el = document.getElementById('mcConf');
   if (!el) return;
-  window._abxExternalField = el;
-  openAbxPicker(key);
+  document.getElementById('mcConfT').textContent = o.title || '';
+  document.getElementById('mcConfS').textContent = o.sub || '';
+  var ok = document.getElementById('mcConfOk');
+  var no = document.getElementById('mcConfNo');
+  ok.textContent = o.ok || 'موافق';
+  ok.className = 'mc-btn ' + (o.okStyle || 'save');
+  no.textContent = o.no || 'إلغاء';
+  ok.onclick = function () { _mcAskHide(); if (o.onOk) o.onOk(); };
+  no.onclick = function () { _mcAskHide(); if (o.onNo) o.onNo(); };
+  el.style.display = 'flex';
+  pushLayer('mcConfirm', _mcAskHide);
 }
 
-function saveCaseProfile(id) {
-  const cases = getCases(currentYear, currentMonth);
-  const c = cases.find(x => x.id === id);
-  if (!c) { _caseLayerClose(); return; }
-  const val = k => { const el = document.getElementById('pf_' + k); return el ? el.value.trim() : (c[k] || ''); };
-  c.resistant = val('resistant');
-  c.sensitive = val('sensitive');
-  c.intermediate = val('intermediate');
-  c.blood_culture = val('blood_culture');
-  c.prev_culture_date = val('prev_culture_date');
-  c.case_status = val('case_status') || 'isolated';
-  saveCases(currentYear, currentMonth, cases);
-  _caseLayerClose();
-  try { refreshCaseList(); } catch (e) {}
-  try { refreshReport(); } catch (e) {}
-  toast('تم حفظ بيانات الملف ✅');
+function _mcAskHide() {
+  var el = document.getElementById('mcConf');
+  if (el) el.style.display = 'none';
+  removeLayer('mcConfirm');
+  if (window._mc) pushLayer('casePage', _mcGuard);
+}
+
+// رجوع: لو مفيش تعديلات يقفل، ولو فيه بيسأل الأول
+function _mcRequestClose() {
+  var st = window._mc;
+  if (!st) return;
+  if (st.ro || !_mcChanged().length) { _mcClose(); return; }
+  _mcAsk({
+    title: 'ترجع التعديلات لأصلها وتخرج؟',
+    sub: 'فيه تعديلات لسه ما اتحفظتش.',
+    ok: 'أكمل التعديل',
+    no: 'اخرج بدون حفظ',
+    onNo: function () { _mcClose(); }
+  });
+}
+
+// زرار الرجوع في الأندرويد بيمر من هنا كمان
+function _mcGuard() {
+  var st = window._mc;
+  if (!st) return;
+  if (st.ro || !_mcChanged().length) { _mcClose(); return; }
+  _mcAsk({
+    title: 'ترجع التعديلات لأصلها وتخرج؟',
+    sub: 'فيه تعديلات لسه ما اتحفظتش.',
+    ok: 'أكمل التعديل',
+    no: 'اخرج بدون حفظ',
+    onNo: function () { _mcClose(); }
+  });
+}
+
+function _mcClose() {
+  var st = window._mc;
+  if (!st) return;
+  if (st.ov && st.ov.parentNode) st.ov.parentNode.removeChild(st.ov);
+  document.body.classList.remove('mc-open');
+  removeLayer('casePage');
+  removeLayer('mcConfirm');
+  window._mc = null;
+  window._editingCaseId = null;
+  try { _cselClose(); } catch (e) {}
+  var btn = document.querySelector('.btn.btn-success[onclick="saveCase()"]');
+  if (btn) btn.textContent = '✅ حفظ الحالة';
+}
+
+// القيم بتتكتب في فورم الإدخال المخفي، والحفظ يمشي بنفس مسار saveCase القديم
+function _mcWriteForm() {
+  var st = window._mc, d = st.draft;
+  var set = function (id, v) {
+    var el = document.getElementById(id);
+    if (el) el.value = (v == null ? '' : v);
+  };
+  var setSel = function (id, v) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (v && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) {
+      var o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      el.appendChild(o);
+    }
+    el.value = v || '';
+  };
+  set('f_name', d.name);
+  set('f_file_no', d.file_no);
+  var m = String(d.age || '').match(/^(\d+(?:\.\d+)?)\s*(سنة|شهر|يوم)?$/);
+  set('f_age_val', m ? m[1] : d.age);
+  set('f_age_unit', (m && m[2]) || 'سنة');
+  set('f_age', d.age);
+  setSel('f_gender', d.gender);
+  set('f_diagnosis', d.diagnosis);
+  setSel('f_dept', d.dept);
+  set('f_admit_date', d.admit_date);
+  set('f_culture_date', d.culture_date);
+  set('f_result_date', d.result_date);
+  setSel('f_genus', d.genus);
+  setSel('f_species', d.species);
+  setSel('f_resistance', d.resistance);
+  setSel('f_sample', d.sample);
+  set('f_resistant', d.resistant);
+  set('f_sensitive', d.sensitive);
+  set('f_intermediate', d.intermediate);
+  setSel('f_devices', d.devices);
+  setSel('f_risk', d.risk);
+  setSel('f_blood_culture', d.blood_culture);
+  set('f_prev_culture_date', d.prev_culture_date);
+  setSel('f_case_status', d.case_status || 'isolated');
+  ['resistant', 'sensitive', 'intermediate'].forEach(function (t) {
+    var disp = document.getElementById('disp_' + t);
+    if (!disp) return;
+    var val = d[t] || '';
+    disp.textContent = val || 'اضغط لاختيار المضادات...';
+    disp.style.color = val ? '' : 'var(--text2,#6b7f96)';
+    disp.style.fontStyle = val ? '' : 'italic';
+  });
+  var w = document.getElementById('prev_culture_wrap');
+  if (w) w.style.display = d.prev_culture_date ? 'block' : 'none';
+}
+
+function _mcSave() {
+  var st = window._mc;
+  if (!st || st.ro) return;
+  var changed = _mcChanged();
+  if (!changed.length) return;
+
+  var empty = MC_REQ.filter(function (k) { return !(st.draft[k] || '').trim(); });
+  if (empty.length) {
+    toast('⚠️ لازم تكمل: ' + empty.map(function (k) { return MC_F[k].label; }).join('، '));
+    return;
+  }
+
+  var c = st.case;
+  if (c.transferredFrom && st.draft.dept !== st.orig.dept && !window._confirmDeptChange) {
+    _mcAsk({
+      title: 'تغيير القسم',
+      sub: 'الحالة دي منقولة من قسم ' + c.transferredFrom.dept + ' — تغيير القسم هيسجّل انتقال جديد.',
+      ok: 'تأكيد التغيير',
+      onOk: function () { window._confirmDeptChange = true; _mcSave(); }
+    });
+    return;
+  }
+  if (c.transferredFrom && st.draft.file_no !== st.orig.file_no && !window._confirmSeparation) {
+    _mcAsk({
+      title: 'تغيير رقم الملف',
+      sub: 'تغيير رقم الملف هيفصل الحالة عن القسم الأصلي.',
+      ok: 'تأكيد الانفصال',
+      onOk: function () { window._confirmSeparation = true; _mcSave(); }
+    });
+    return;
+  }
+
+  _mcWriteForm();
+  window._editingCaseId = c.id;
+
+  var seen = [];
+  var realToast = window.toast;
+  window.toast = function (m) { seen.push(String(m || '')); };
+  var err = null;
+  try { saveCase(false); } catch (e) { err = e; }
+  window.toast = realToast;
+
+  if (err || window._editingCaseId != null) {
+    window._editingCaseId = null;
+    var btn = document.querySelector('.btn.btn-success[onclick="saveCase()"]');
+    if (btn) btn.textContent = '✅ حفظ الحالة';
+    var warn = seen.filter(function (m) { return m.indexOf('⚠️') >= 0; })[0];
+    toast(warn || '⚠️ التعديل ما اتحفظش — جرّب تاني');
+    return;
+  }
+
+  var names = [];
+  changed.forEach(function (k) {
+    var n = MC_F[k].name2 || MC_F[k].label;
+    if (names.indexOf(n) < 0) names.push(n);
+  });
+  _mcClose();
+  toast('تم تعديل: ' + names.join('، '));
+}
+
+function openCaseProfile(id) {
+  var c = getCases(currentYear, currentMonth).find(function (x) { return x.id === id; });
+  if (!c) return;
+  if (window._mc) _mcClose();
+
+  var st = { case: c, orig: {}, draft: {}, editing: null, ov: null, ro: !isEditor() };
+  MC_KEYS.forEach(function (k) {
+    var v = (c[k] == null ? '' : String(c[k]));
+    if (k === 'case_status' && !v) v = 'isolated';
+    st.orig[k] = v;
+    st.draft[k] = v;
+  });
+  window._mc = st;
+
+  var ov = document.createElement('div');
+  ov.className = 'mc-ov';
+  ov.id = 'mcOv';
+  ov.innerHTML = '<div class="mc-body" id="mcBody"></div>' + _mcBarHTML() +
+    '<div class="mc-conf" id="mcConf"><div class="mc-conf-card">' +
+      '<div class="mc-conf-ic">⚠️</div>' +
+      '<div class="mc-conf-t" id="mcConfT"></div>' +
+      '<div class="mc-conf-s" id="mcConfS"></div>' +
+      '<div class="mc-conf-btns">' +
+        '<button class="mc-btn save" id="mcConfOk">موافق</button>' +
+        '<button class="mc-btn back" id="mcConfNo">إلغاء</button>' +
+      '</div>' +
+    '</div></div>';
+  document.body.appendChild(ov);
+  st.ov = ov;
+  document.body.classList.add('mc-open');
+
+  var back = ov.querySelector('#mcBack');
+  if (back) back.onclick = _mcRequestClose;
+  var save = ov.querySelector('#mcSave');
+  if (save) save.onclick = _mcSave;
+
+  _mcRender();
+  pushLayer('casePage', _mcGuard);
 }
 
 // رقم الملف: إطار أمبر لما تحذير التكرار يظهر
@@ -7777,8 +8127,7 @@ function renderIsoPatient(c) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <div style="font-weight:700;color:var(--text);font-size:14px">📋 بيانات المريض</div>
         ${isEditor() && !isTransferredAway ? `<div style="display:flex;gap:6px;flex:none">
-          <button onclick="openCaseProfile(${c.id})" style="background:rgba(26,127,168,.12);color:var(--accent,#1a7fa8);border:1px solid rgba(26,127,168,.35);border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">📄 الملف الكامل</button>
-          <button onclick="openEditLayer(${c.id})" style="background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">✏️ تعديل</button>
+          <button onclick="openCaseProfile(${c.id})" style="background:rgba(26,127,168,.12);color:var(--accent,#1a7fa8);border:1px solid rgba(26,127,168,.35);border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">📄 ملف الحالة</button>
           <button onclick="deleteCaseFromProfile(${c.id})" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">🗑 حذف</button>
         </div>` : ''}
       </div>
@@ -11536,7 +11885,7 @@ function switchTab(name) {
 
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
-  document.body.classList.toggle('entry-open', name === 'entry');
+  document.body.classList.toggle('entry-open', name === 'entry' || name === 'editcases');
 
   // تحديث الأزرار — زرار البحث دايماً مش active
   document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
