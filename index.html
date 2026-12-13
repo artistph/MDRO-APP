@@ -6110,9 +6110,18 @@ function _cselToggle(sel) {
     panel.classList.add('sheet');
     panel.style.left = '8px';
     panel.style.right = '8px';
-    panel.style.top = '50%';
+    // الوسطنة على المساحة الحرة بين الشريطين الثابتين (الهيدر + شريط الحفظ)، مش على الشاشة كلها
+    const navEl = document.querySelector('.nav');
+    const navRect = navEl ? navEl.getBoundingClientRect() : null;
+    const topEdge = navRect && navRect.height ? Math.max(0, Math.round(navRect.bottom)) : 0;
+    const footEl = document.getElementById('entryFooter');
+    const footRect = footEl ? footEl.getBoundingClientRect() : null;
+    const footShown = !!(footRect && footRect.height > 0 && getComputedStyle(footEl).display !== 'none');
+    const bottomEdge = footShown ? Math.round(footRect.top) : window.innerHeight;
+    const freeArea = Math.max(180, bottomEdge - topEdge);
+    panel.style.top = Math.round(topEdge + freeArea / 2) + 'px';
     panel.style.transform = 'translateY(-50%)';
-    panel.style.maxHeight = Math.round(window.innerHeight * 0.70) + 'px';
+    panel.style.maxHeight = Math.round(freeArea - 16) + 'px';
   } else {
     const maxH = 360;
     const below = window.innerHeight - r.bottom - 8;
