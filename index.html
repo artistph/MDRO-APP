@@ -1056,17 +1056,40 @@ header { padding: 17px 14px; }
   /* ─── طبقة «أقسام بها حالات مقاومة»: رأس ثابت في بوكس بحواف تركواز ─── */
   .iso-layer-head { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 16px 0; }
   .iso-deps-head-box {
-    max-width:600px; margin:0 auto; display:flex; align-items:center; gap:10px;
+    max-width:568px; margin:0 auto; display:flex; align-items:center; gap:10px;
     padding:10px 12px; background:var(--card);
-    border:1px solid rgba(26,127,168,.55); border-bottom:2px solid var(--teal-fill,#1a7fa8);
+    border:1px solid rgba(26,127,168,.55);
     border-radius:14px;
   }
   .iso-deps-head-title { flex:1 1 auto; margin:0; font-size:16px; font-weight:800; color:var(--text); line-height:1.3; }
-  .iso-deps-back { flex:0 0 auto; }
+  /* زرار رجوع محايد (ثانوي) — مش بنفس أزرق/تركواز أزرار PDF */
+  .iso-deps-back {
+    flex:0 0 auto; background:#e9eef4; color:#2c3e50;
+    border:1px solid #c6d2de; box-shadow:none;
+  }
+  .iso-deps-back:hover { background:#dfe6ee; border-color:#a9b8c8; color:#16232f; }
+  [data-dark="1"] .iso-deps-back { background:#26415f; color:#e2eef9; border-color:#436c96; }
+  [data-dark="1"] .iso-deps-back:hover { background:#2f4f73; border-color:#5586b5; color:#ffffff; }
+  /* الفاصل التركواز: عنصر منفصل تحت بوكس العنوان، مش حافة البوكس */
+  .iso-layer-div {
+    max-width:568px; margin:6px auto 0; height:2px; border-radius:2px;
+    background:var(--teal-fill,#1a7fa8);
+  }
+  /* تابات القسم: صف واحد، أربع أزرار بعرض متساوي = عرض البوكسات */
+  .iso-dept-tabs {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;
+    max-width:568px; margin:8px auto 0; padding-bottom:8px;
+  }
+  .iso-dept-tabs .iso-dept-tab {
+    white-space:normal; padding:6px 6px; font-size:12px; line-height:1.25;
+    min-height:40px; display:flex; align-items:center; justify-content:center;
+    text-align:center; border-radius:10px; overflow-wrap:break-word;
+  }
   @media (max-width:640px) {
-    .iso-layer-head { padding:8px 12px 0; }
+    .iso-layer-head { padding:8px 16px 0; }
     .iso-deps-head-box { padding:9px 10px; }
     .iso-deps-head-title { font-size:15px; }
+    .iso-dept-tabs .iso-dept-tab { font-size:11px; padding:5px 4px; min-height:42px; }
   }
   /* صفوف أيام الإقامة: أقصر من غير ضغط */
   #stayForm .iso-row { padding:3px 0; }
@@ -4517,6 +4540,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <h2 class="iso-deps-head-title">أقسام بها حالات مقاومة</h2>
       <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoDepts()">رجوع</button>
     </div>
+    <div class="iso-layer-div"></div>
   </div>
   <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoDeptsList"></div>
@@ -4530,15 +4554,16 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <h2 class="iso-deps-head-title" id="isoDeptDetailTitle"></h2>
       <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoDeptDetail()">رجوع</button>
     </div>
-  </div>
-  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
-    <!-- تابات القسم -->
-    <div style="display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px">
+    <div class="iso-layer-div"></div>
+    <!-- تابات القسم: صف ثابت تحت بوكس العنوان -->
+    <div class="iso-dept-tabs">
       <button class="iso-dept-tab active" onclick="switchIsoDeptTab('active')" id="isoTabActive">موجودة</button>
       <button class="iso-dept-tab" onclick="switchIsoDeptTab('exited')" id="isoTabExited">خرجوا من العزل</button>
       <button class="iso-dept-tab" onclick="switchIsoDeptTab('discharge_before')" id="isoTabDischargeBefore">خروج قبل النتيجة</button>
       <button class="iso-dept-tab" onclick="switchIsoDeptTab('death_before')" id="isoTabDeathBefore">وفاة قبل النتيجة</button>
     </div>
+  </div>
+  <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoDeptDetailContent"></div>
   </div>
 </div>
@@ -4550,6 +4575,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <h2 class="iso-deps-head-title" id="isoPatientName"></h2>
       <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoPatient()">رجوع</button>
     </div>
+    <div class="iso-layer-div"></div>
   </div>
   <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoPatientContent"></div>
@@ -4564,6 +4590,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <h2 class="iso-deps-head-title">تسجيل مرور العزل</h2>
       <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeIsoVisit()">رجوع</button>
     </div>
+    <div class="iso-layer-div"></div>
   </div>
   <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div id="isoVisitContent"></div>
@@ -4590,6 +4617,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <h2 class="iso-deps-head-title">ابلاغ رؤساء الاقسام</h2>
       <button class="btn btn-primary btn-sm iso-deps-back" onclick="closeNotifyDepts()">رجوع</button>
     </div>
+    <div class="iso-layer-div"></div>
   </div>
   <div style="padding:2px 16px 16px;max-width:600px;margin:0 auto">
     <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;background:var(--card);padding:16px;border-radius:12px;border:1px solid var(--border)">
