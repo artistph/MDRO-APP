@@ -3721,6 +3721,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* أي طبقة مفتوحة: الصفحة اللي تحتها متتحركش، والعجلة تخص الطبقة بس */
   body.mc-open, body.layer-open { overflow: hidden; }
+  body.mc-open #entryFooter, body.layer-open #entryFooter { visibility: hidden; }
   html:has(body.mc-open), html:has(body.layer-open) { overflow: hidden; overscroll-behavior: none; }
   .mc-ov, .mc-body { overscroll-behavior: contain; }
 
@@ -7373,24 +7374,33 @@ const _overlayCloseMap = {
 
 // ── ستاك واحد لكل الطبقات: أي طبقة/بوباب/قائمة بتسجّل نفسها، وزرار الرجوع بيقفل العليا بس ──
 const _layerStack = [];
+function _setUnderlyingInert(on) {
+  const els = document.querySelectorAll('header, main, #entryFooter, #installBanner, .drawer, .nav');
+  for (let i = 0; i < els.length; i++) {
+    if (on) { els[i].setAttribute('inert', ''); els[i].setAttribute('aria-hidden', 'true'); }
+    else { els[i].removeAttribute('inert'); els[i].removeAttribute('aria-hidden'); }
+  }
+}
+
 function pushLayer(id, closeFn) {
   if (!id) return;
   const i = _layerStack.findIndex(l => l.id === id);
   if (i >= 0) return;
   _layerStack.push({ id, close: closeFn || null });
   document.body.classList.add('layer-open');
+  _setUnderlyingInert(true);
 }
 function removeLayer(id) {
   const i = _layerStack.findIndex(l => l.id === id);
   if (i >= 0) _layerStack.splice(i, 1);
-  if (!_layerStack.length) document.body.classList.remove('layer-open');
+  if (!_layerStack.length) { document.body.classList.remove('layer-open'); _setUnderlyingInert(false); }
 }
 function closeTopLayer() {
   const top = _layerStack[_layerStack.length - 1];
   if (!top) return false;
   _layerStack.pop();
   try { if (top.close) top.close(); } catch (e) {}
-  if (!_layerStack.length) document.body.classList.remove('layer-open');
+  if (!_layerStack.length) { document.body.classList.remove('layer-open'); _setUnderlyingInert(false); }
   return true;
 }
 
