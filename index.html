@@ -3709,7 +3709,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   }
   [data-dark="1"] .mc-title { background:#152b42; border-color:#27455f; color:#8fd3ee; }
   .mc-bar.mc-bar-inline {
-    position:static; left:auto; right:auto; bottom:auto; transform:none;
+    position:sticky; left:auto; right:auto; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); transform:none; z-index:4;
     width:100%; max-width:100%; min-height:0; margin:12px 0 0; padding:10px 12px;
     background:linear-gradient(180deg,#f2f7fb 0%,#e4eef7 100%);
     border:1px solid #c2d3e2; border-radius:14px;
@@ -3720,7 +3720,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
   /* التلاتة بنفس المقاس في الشريط */
-  .mc-bar .mc-btn { flex:1 1 0; min-width:0; max-width:150px; height:40px; padding:0 6px; font-size:12px;
+  .mc-bar .mc-btn { flex:1 1 0; min-width:0; max-width:150px; height:40px; padding:0 4px; font-size:clamp(10.5px, 2.95vw, 12px);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-inline-start:0; }
   .mc-btn.save { background:var(--success, #1a8a5a); color:#fff; }
   .mc-btn.save[disabled] { background:var(--border); color:var(--text2); cursor:default; opacity:.8; transform:none; }
@@ -3734,7 +3734,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     box-shadow:0 1px 3px rgba(192,57,43,.35);
   }
   .mc-btn.danger-btn:active { background:#a5301f; }
-  .mc-bar .mc-btn.danger-btn { padding:0 6px; margin-inline-start:0; }
+  .mc-bar .mc-btn.danger-btn { padding:0 4px; margin-inline-start:0; }
   .mc-btn.danger { background:var(--danger, #c0392b); color:#fff; }
   .mc-conf.strong .mc-conf-card { border:2px solid var(--danger, #c0392b); box-shadow:0 12px 40px rgba(192,57,43,.35); }
   .mc-conf.strong .mc-conf-ic { font-size:32px; margin-bottom:6px; }
@@ -3760,6 +3760,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     html::-webkit-scrollbar, body::-webkit-scrollbar { width:0; height:0; }
     .mc-body { scrollbar-width:none; -ms-overflow-style:none; }
     .mc-body::-webkit-scrollbar { width:0; height:0; }
+    /* ديسكتوب: شريط المزرعة الإضافية في آخر الصندوق زي ما هو */
+    .mc-bar.mc-bar-inline { position:static; bottom:auto; }
   }
 
   /* أي طبقة مفتوحة: الصفحة اللي تحتها متتحركش، والعجلة تخص الطبقة بس */
@@ -3767,6 +3769,22 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   body.mc-open #entryFooter, body.layer-open #entryFooter { visibility: hidden; }
   html:has(body.mc-open), html:has(body.layer-open) { overflow: hidden; overscroll-behavior: none; }
   .mc-ov, .mc-body { overscroll-behavior: contain; }
+
+  /* ═══ إطار شعري 1px: صفحة تسجيل حالة جديدة + صفحة ملف الحالة/تعديلها بس ═══ */
+  #tab-entry > .card {
+    border:1px solid rgba(23,156,179,.45) !important;
+    border-radius:18px;
+  }
+  [data-dark="1"] #tab-entry > .card { border-color: rgba(47,197,224,.34) !important; }
+  .mc-body {
+    margin:5px;
+    border:1px solid rgba(23,156,179,.45);
+    border-radius:16px;
+  }
+  [data-dark="1"] .mc-body { border-color: rgba(47,197,224,.34); }
+  @media (min-width:700px) {
+    .mc-body { margin:0 auto; border-radius:18px; }
+  }
 
   /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
   body.layer-open #installBanner,
@@ -3975,14 +3993,6 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     .cr-micro.cx-hidden, .cr-spec.cx-hidden { display: block; }
   }
 
-  /* إطار خارجي كبير حوالين القائمة: شفاف من الداخل، الكروت الصغيرة جوّاه */
-  #tab-editcases > .card {
-    background: transparent; box-shadow: none;
-    border: 2px solid var(--accent, #1a7fa8) !important; border-radius: 18px;
-    padding: 14px;
-  }
-  [data-dark="1"] #tab-editcases > .card { border-color: #3f9dc4 !important; }
-  #tab-editcases .case-topbar { margin: 0 -14px; padding: 6px 14px 8px; border-radius: 16px 16px 0 0; }
   /* ═══ صفحة تعديل الحالات: شريط علوي ثابت + فلتر رفيع + كروت زي الأزرار ═══ */
   .case-topbar {
     position: sticky; top: var(--hdr-h, 0px); z-index: 6;
@@ -6984,6 +6994,15 @@ function _mcOpenPage(st) {
   document.body.appendChild(ov);
   st.ov = ov;
   document.body.classList.add('mc-open');
+  // العجلة تلف الطبقة من أي مكان فوقها، والصفحة اللي تحتها متتحركش
+  ov.addEventListener('wheel', function (e) {
+    var body = document.getElementById('mcBody');
+    if (!body) return;
+    if (body.contains(e.target)) return;
+    var step = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? body.clientHeight : 1);
+    body.scrollTop += e.deltaY * step;
+    e.preventDefault();
+  }, { passive: false });
   var back = ov.querySelector('#mcBack');
   if (back) back.onclick = _mcRequestClose;
   var save = ov.querySelector('#mcSave');
