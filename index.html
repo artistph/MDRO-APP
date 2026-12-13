@@ -3548,9 +3548,10 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     z-index: 60;
     display: none; gap: 8px;
     padding: 8px 12px;
-    background: var(--card, #fff); border: 1px solid var(--border, #d0dce8);
+    background: linear-gradient(180deg, #f2f7fb 0%, #e4eef7 100%);
+    border: 1px solid #c2d3e2;
     border-radius: 14px;
-    box-shadow: 0 6px 24px rgba(15,42,74,.16), 0 1px 3px rgba(15,42,74,.10);
+    box-shadow: 0 8px 26px rgba(15,42,74,.18), 0 1px 3px rgba(15,42,74,.10), inset 0 1px 0 rgba(255,255,255,.75);
   }
   #tab-entry.active #entryFooter { display: flex; }
   /* حجم نص الحقول زي ما كان: 13px في كل المقاسات */
@@ -3636,7 +3637,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .mc-inp::placeholder { color:var(--text2); font-weight:500; }
   .mc-f .csel > .csel-btn { border-radius:7px; font-weight:700; }
   .mc-f .csel > select { height:26px; }
-  .mc-bar { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom, 0px)); width:calc(100% - 32px); max-width:868px; box-sizing:border-box; min-height:50px; padding:8px 12px; background:var(--card); border:1px solid var(--border); border-radius:14px; display:flex; align-items:center; gap:8px; box-shadow:0 6px 24px rgba(15,42,74,.16), 0 1px 3px rgba(15,42,74,.10); }
+  .mc-bar { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom, 0px)); width:calc(100% - 32px); max-width:868px; box-sizing:border-box; min-height:50px; padding:8px 12px; background:linear-gradient(180deg,#f2f7fb 0%,#e4eef7 100%); border:1px solid #c2d3e2; border-radius:14px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 26px rgba(15,42,74,.18), 0 1px 3px rgba(15,42,74,.10), inset 0 1px 0 rgba(255,255,255,.75); }
   .mc-bar-mid { flex:1 1 auto; min-width:0; text-align:center; font-size:10.5px; font-weight:700; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
@@ -3712,7 +3713,16 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   }
   #entryFooter .btn-outline:hover { background: var(--btn-tonal-hover, #e2e8f0); color: var(--btn-tonal-hover-text, #c0392b); }
   #entryFooter .btn-outline:active { box-shadow: inset 0 2px 4px rgba(16,42,74,.16); }
-  [data-dark="1"] #entryFooter { border-color: rgba(255,255,255,.10); box-shadow: 0 6px 24px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.4); }
+  [data-dark="1"] #entryFooter {
+    background: linear-gradient(180deg, #1a2e49 0%, #14243a 100%);
+    border-color: #2b4b6d;
+    box-shadow: 0 8px 26px rgba(0,0,0,.50), 0 1px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  [data-dark="1"] .mc-bar {
+    background: linear-gradient(180deg, #1a2e49 0%, #14243a 100%);
+    border-color: #2b4b6d;
+    box-shadow: 0 8px 26px rgba(0,0,0,.50), 0 1px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
   [data-dark="1"] #entryFooter .btn-outline { background: var(--btn-tonal, rgba(255,255,255,.10)); color: var(--btn-tonal-text, #dce8f5); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
   [data-dark="1"] #entryFooter .btn-outline:hover { background: var(--btn-tonal-hover, rgba(224,106,92,.20)); color: var(--btn-tonal-hover-text, #ff9d92); }
   @media (max-width: 500px) {
