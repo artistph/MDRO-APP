@@ -1075,6 +1075,18 @@ header { padding: 17px 14px; }
     max-width:568px; margin:6px auto 0; height:2px; border-radius:2px;
     background:var(--teal-fill,#1a7fa8);
   }
+  /* زرار تعديل البيانات والحذف — جوّه كارت الحالة في العزل */
+  .iso-edit-case-btn {
+    flex:0 0 auto; background:rgba(26,127,168,.12); color:var(--accent,#1a7fa8);
+    border:1px solid rgba(26,127,168,.35); border-radius:8px; padding:7px 12px;
+    font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;
+    line-height:1.25; text-align:center; max-width:100%;
+  }
+  .iso-edit-case-btn:hover { background:rgba(26,127,168,.2); }
+  [data-dark="1"] .iso-edit-case-btn { background:rgba(47,197,224,.14); color:#7fd8ea; border-color:rgba(47,197,224,.4); }
+  [data-dark="1"] .iso-edit-case-btn:hover { background:rgba(47,197,224,.24); }
+  @media(max-width:420px){ .iso-edit-case-btn { font-size:11.5px; padding:6px 10px; } }
+
   /* تابات القسم: صف واحد، أربع أزرار بعرض متساوي = عرض البوكسات */
   .iso-dept-tabs {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;
@@ -8549,12 +8561,9 @@ function renderIsoPatient(c) {
   let cardStyle = isTransferredAway ? 'margin-bottom:12px;opacity:0.75;filter:grayscale(15%)' : 'margin-bottom:12px';
   html += `
     <div class="card" style="${cardStyle}">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <div style="font-weight:700;color:var(--text);font-size:14px">📋 بيانات المريض</div>
-        ${isEditor() && !isTransferredAway ? `<div style="display:flex;gap:6px;flex:none">
-          <button onclick="openCaseProfile(${c.id})" style="background:rgba(26,127,168,.12);color:var(--accent,#1a7fa8);border:1px solid rgba(26,127,168,.35);border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">📄 ملف الحالة</button>
-          <button onclick="deleteCaseFromProfile(${c.id})" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">🗑 حذف</button>
-        </div>` : ''}
+        ${isEditor() && !isTransferredAway ? `<button onclick="openCaseProfile(${c.id})" class="iso-edit-case-btn">تعديل البيانات والحذف</button>` : ''}
       </div>
       <div class="iso-info-row"><span class="label">الاسم</span><span class="value">${c.name}</span></div>
       <div class="iso-info-row"><span class="label">رقم الملف</span><span class="value">${c.file_no}</span></div>
@@ -8720,16 +8729,6 @@ function renderIsoPatient(c) {
   if (visits.length > 0) {
     btns.innerHTML += `<button onclick="openEditVisitSelect()" style="flex:1;padding:12px;background:#f39c12;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer">✏️ تعديل مرور</button>`;
   }
-  // زرار حذف الحالة للأدمن
-  if (isEditor()) {
-    btns.innerHTML += `<button onclick="deleteCaseFromProfile(${c.id})" style="width:100%;margin-top:10px;padding:10px;background:#c0392b;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">🗑 حذف هذه الحالة</button>`;
-  }
-}
-
-function deleteCaseFromProfile(id) {
-  if (!isEditor() || !confirm('هل تريد حذف هذه الحالة؟\n\n⚠️ لو كانت جزء من سلسلة نقل:\n• أول السلسلة ← التالية تصبح مستقلة\n• آخر السلسلة ← السابقة ترجع عزل طبيعي\n• وسط السلسلة ← يتم ربط السابقة بالتالية مباشرة')) return;
-  deleteCase(id);
-  closeIsoPatient();
 }
 
 // ── فورم تسجيل المرور ────────────────────────────────────────
@@ -9849,17 +9848,6 @@ function _fillCaseForm(c) {
   }
 }
 
-// ── حذف حالة من داخل البروفايل: الحذف نفسه بيتأكد، وبعدين نقفل الطبقة ──
-function deleteCaseFromProfile(id) {
-  const before = getCases(currentYear, currentMonth).length;
-  deleteCase(id);
-  const after = getCases(currentYear, currentMonth).length;
-  if (after < before) {
-    const ov = document.getElementById('isoPatientOverlay');
-    if (ov) ov.style.display = 'none';
-    refreshCaseList();
-  }
-}
 
 // ── فتح تعديل حالة من داخل بروفايل العزل (يقفل كل اللايرز أولاً) ──
 function editCaseFromProfile(id) {
