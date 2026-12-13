@@ -12053,6 +12053,13 @@ function executeMove() {
 function _syncDatePh() {
   var els = document.querySelectorAll('input[type="date"]');
   for (var i = 0; i < els.length; i++) els[i].classList.toggle('dph', !els[i].value);
+  ['resistant', 'sensitive', 'intermediate'].forEach(function (t) {
+    var d = document.getElementById('disp_' + t);
+    if (!d) return;
+    var inp = document.getElementById('f_' + t);
+    if (!inp || !inp.value) { d.style.color = 'var(--ph,#93a4b8)'; d.style.fontStyle = 'italic'; }
+    else { d.style.color = ''; d.style.fontStyle = ''; }
+  });
 }
 document.addEventListener('input', function (e) { if (e.target && e.target.type === 'date') _syncDatePh(); }, true);
 document.addEventListener('change', function (e) { if (e.target && e.target.type === 'date') _syncDatePh(); }, true);
