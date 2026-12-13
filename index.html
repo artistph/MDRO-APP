@@ -3487,6 +3487,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* ٢. نموذج الإدخال */
   .case-form-scope { padding-bottom: 86px; }
+  /* صفحة الإدخال: الشريط ملزوق بالكونتنت — 57px شريط + 12px مسافة أمان */
+  #tab-entry.case-form-scope { padding-bottom: calc(57px + 12px + env(safe-area-inset-bottom, 0px)); }
   .case-form-scope .form-section { margin-bottom: 12px; }
   .case-form-scope .form-section h3 {
     font-size: 11.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
@@ -3584,7 +3586,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     box-shadow: 0 16px 44px rgba(0,0,0,.30);
     direction: rtl; font-family: inherit;
     overflow-y: auto; overscroll-behavior: contain;
+    touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; scrollbar-color: var(--border, #d0dce8) transparent;
   }
+  .csel-panel::-webkit-scrollbar { width: 6px; }
+  .csel-panel::-webkit-scrollbar-thumb { background: var(--border, #d0dce8); border-radius: 3px; }
+  .csel-panel::-webkit-scrollbar-track { background: transparent; }
   .csel-opt {
     display: flex; align-items: center; gap: 8px;
     min-height: 36px; padding: 7px 10px; border-radius: 8px;
@@ -3621,14 +3628,36 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   #tab-entry.active #entryFooter { display: flex; }
   #entryFooter .entry-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 560px; margin: 0 auto; }
   #entryFooter .btn {
-    flex: 0 0 auto; height: 40px; padding: 0 20px; border-radius: 10px; font-size: 13px;
+    flex: 0 0 auto; height: 40px; padding: 0 18px; border-radius: 11px; font-size: 13px; font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+    letter-spacing: 0; line-height: 1; cursor: pointer;
+    transition: transform .12s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
   }
-  #entryFooter .btn-save { min-width: 132px; }
+  #entryFooter .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(47,197,224,.35); }
+  #entryFooter .btn:active { transform: translateY(1px); }
+  #entryFooter .btn-save {
+    min-width: 132px;
+    background: linear-gradient(180deg, #1f9d67 0%, #16794f 100%);
+    color: #fff; border: 1px solid rgba(9,58,38,.35);
+    box-shadow: 0 2px 6px rgba(22,121,79,.30), inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  #entryFooter .btn-save:hover { background: linear-gradient(180deg, #22a86f 0%, #177f53 100%); box-shadow: 0 3px 9px rgba(22,121,79,.36), inset 0 1px 0 rgba(255,255,255,.24); }
+  #entryFooter .btn-save:active { box-shadow: 0 1px 3px rgba(22,121,79,.30), inset 0 1px 2px rgba(0,0,0,.16); }
+  #entryFooter .btn-outline {
+    min-width: 92px;
+    background: var(--card, #fff); color: var(--text, #1a2535);
+    border: 1.5px solid var(--border, #d0dce8); box-shadow: 0 1px 2px rgba(16,42,74,.06);
+  }
+  #entryFooter .btn-outline:hover { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); background: var(--card, #fff); }
+  #entryFooter .btn-outline:active { box-shadow: inset 0 1px 2px rgba(16,42,74,.12); }
+  [data-dark="1"] #entryFooter { border-top-color: rgba(255,255,255,.10); box-shadow: 0 -2px 12px rgba(0,0,0,.35); }
+  [data-dark="1"] #entryFooter .btn-outline { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.22); color: var(--text, #e8f1f8); }
+  [data-dark="1"] #entryFooter .btn-outline:hover { border-color: #e06a5c; color: #ff9d92; }
   @media (max-width: 500px) {
     #entryFooter .entry-actions { max-width: none; }
-    #entryFooter .btn { height: 40px; padding: 0 16px; }
+    #entryFooter .btn { height: 40px; padding: 0 14px; }
     #entryFooter .btn-save { min-width: 118px; }
+    #entryFooter .btn-outline { min-width: 84px; }
   }
 
 
@@ -6100,15 +6129,30 @@ function _cselToggle(sel) {
   _cselPaint();
   pushLayer('cselPanel', function () { _cselClose(); });
 
-  // الاختيار بيتم على pointerdown نفسه: مفيش وقت لحد ما حد يقفل البانل قبل ما الاختيار يوصل
+  // السحب بيسكرول القائمة، والضغطة بس اللي بتختار — بعد ما نتأكد إن الإصبع ما اتحركش
+  let _pStartX = null, _pStartY = null, _pStartRow = null, _pMoved = false, _dragEndAt = 0;
+  const _resetPtr = () => { _pStartX = null; _pStartY = null; _pStartRow = null; _pMoved = false; };
   panel.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    _pStartX = e.clientX; _pStartY = e.clientY; _pMoved = false;
+    _pStartRow = e.target.closest ? e.target.closest('.csel-opt') : null;
+  }, true);
+  panel.addEventListener('pointermove', e => {
+    if (_pStartX === null) return;
+    if (Math.abs(e.clientX - _pStartX) > 8 || Math.abs(e.clientY - _pStartY) > 8) _pMoved = true;
+  }, true);
+  panel.addEventListener('pointerup', e => {
+    if (_pStartX === null) return;
     const row = e.target.closest ? e.target.closest('.csel-opt') : null;
-    if (!row) return;
-    e.preventDefault();
-    e.stopPropagation();
+    const wasMoved = _pMoved, sameRow = !!row && row === _pStartRow;
+    _resetPtr();
+    if (wasMoved) { _dragEndAt = Date.now(); return; }
+    if (!sameRow) return;
     _cselPick(+row.dataset.i);
   }, true);
+  panel.addEventListener('pointercancel', _resetPtr, true);
   panel.addEventListener('click', e => {
+    if (Date.now() - _dragEndAt < 600) return;
     const row = e.target.closest ? e.target.closest('.csel-opt') : null;
     if (row && _cselOpen) _cselPick(+row.dataset.i);
   });
