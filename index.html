@@ -3780,6 +3780,60 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     .cr-micro.cx-hidden, .cr-spec.cx-hidden { display: block; }
   }
 
+  /* ═══ صفحة تعديل الحالات: شريط علوي ثابت + فلتر رفيع + كروت زي الأزرار ═══ */
+  .case-topbar {
+    position: sticky; top: var(--hdr-h, 0px); z-index: 6;
+    margin: 0 -16px; padding: 6px 16px 8px;
+    background: var(--card, #fff);
+    box-shadow: 0 10px 14px -12px rgba(16,42,74,.55);
+  }
+  [data-dark="1"] .case-topbar { background: var(--card, #132033); box-shadow: 0 10px 14px -12px rgba(0,0,0,.8); }
+  .ec-hint {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11.5px; color: var(--text2, #6b7f96);
+    white-space: nowrap; overflow: hidden; margin-bottom: 9px;
+  }
+  .ec-hint-badge {
+    flex: none; width: 17px; height: 17px; border-radius: 5px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9px; line-height: 1;
+    background: rgba(47,197,224,.13); border: 1px solid rgba(47,197,224,.26);
+  }
+  .ec-hint-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #dupFilterBar.case-filter { padding: 3px; border-radius: 10px; gap: 3px; }
+  #dupFilterBar.case-filter .dup-filter-btn {
+    flex-direction: row; align-items: center; justify-content: center;
+    gap: 6px; min-height: 30px; height: 30px; padding: 0 6px;
+    font-size: 11.5px; border-radius: 8px;
+  }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-lbl { font-size: 11.5px; line-height: 1; }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-cnt {
+    flex: none; font-size: 9.5px; font-weight: 800; line-height: 1;
+    padding: 2px 5px; border-radius: 999px; background: rgba(107,127,150,.14); opacity: 1;
+  }
+  @media (max-width: 400px) {
+    #dupFilterBar.case-filter .dup-filter-btn { gap: 4px; padding: 0 4px; font-size: 11px; }
+    #dupFilterBar.case-filter .dup-filter-btn .cf-lbl { font-size: 11px; }
+  }
+  .case-row {
+    border-radius: 12px; border: 1px solid var(--border, #d0dce8);
+    background: var(--card, #fff);
+    box-shadow: 0 1px 2px rgba(16,42,74,.07);
+    transition: transform .14s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .case-row:hover { border-color: var(--accent, #1a7fa8); box-shadow: 0 5px 14px rgba(21,45,70,.13); transform: translateY(-1px); }
+  .case-row:active { transform: translateY(0) scale(.994); box-shadow: 0 1px 2px rgba(16,42,74,.10); }
+  [data-dark="1"] .case-row { box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  [data-dark="1"] .case-row:hover { box-shadow: 0 5px 14px rgba(0,0,0,.45); }
+  .cr-l2 { gap: 8px; flex-wrap: wrap; row-gap: 2px; }
+  .cr-l2 span:empty { display: none; }
+  .cr-dept { color: #1a7fa8; font-weight: 700; }
+  .cr-micro { color: #8e44ad; font-weight: 700; }
+  .cr-spec { color: #0a7f78; font-weight: 700; }
+  [data-dark="1"] .cr-dept { color: #7fd7ef; }
+  [data-dark="1"] .cr-micro { color: #c9a0e8; }
+  [data-dark="1"] .cr-spec { color: #6fd7cd; }
+
   /* ٤. شبكة المضادات */
   #abxPickerGrid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -4031,7 +4085,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 <div id="tab-editcases" class="tab-content">
   <div class="card">
     <div class="card-title"><span class="icon">✏️</span> تعديل الحالات – <span id="caseListLabel"></span></div>
-    <div class="alert alert-info" style="margin-bottom:12px">📌 اضغط على أي حالة لفتح ملفها الكامل — التعديل والحذف من داخل الملف</div>
+    <div id="caseTopBar" class="case-topbar">
+    <div class="ec-hint"><span class="ec-hint-badge">📌</span><span class="ec-hint-txt">اضغط على أي حالة لفتح ملفها الكامل والتعديل</span></div>
     <div id="caseSearchWrap" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
       <input id="caseSearchInput" type="search" placeholder="ابحث بالاسم أو رقم الملف أو القسم أو التاريخ أو الميكروب أو العينة"
              oninput="setCaseQuery(this.value)"
@@ -4043,7 +4098,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <button class="dup-filter-btn" data-dup="multi-culture" onclick="setDupFilter('multi-culture')"><span class="cf-lbl">مزارع متعددة</span><span class="cf-cnt dup-cnt" id="dupCntCulture"></span></button>
       <button class="dup-filter-btn" data-dup="multi-dept" onclick="setDupFilter('multi-dept')"><span class="cf-lbl">أقسام متعددة</span><span class="cf-cnt dup-cnt" id="dupCntDept"></span></button>
     </div>
-    <div id="caseCount" style="font-size:11.5px;color:var(--text2,#6b7f96);margin:8px 2px 10px"></div>
+    </div>
     <div id="caseListBody" class="case-list"></div>
     <div id="noCase" class="empty" style="display:none">
       <div class="icon">🔍</div><p>لا توجد نتائج مطابقة</p>
@@ -5959,9 +6014,6 @@ function refreshCaseList() {
 
   const shown = q ? items.filter(it => _hay(it.c).some(v => v.includes(q))) : items;
 
-  const cnt = document.getElementById('caseCount');
-  if (cnt) cnt.textContent = shown.length + ' من ' + items.length + ' حالة';
-
   if (!shown.length) {
     list.innerHTML = '';
     if (noCase) noCase.style.display = 'block';
@@ -6004,17 +6056,8 @@ function clearCaseQuery() {
 // على الموبايل: السطر التاني = القسم، ولو فيه مساحة نضيف الميكروب والعينة، وإلا يتشالوا
 function _fitCaseLines() {
   if (window.innerWidth >= 700) return;
-  document.querySelectorAll('#caseListBody .cr-l2').forEach(l => {
-    const ex = l.querySelectorAll('.cx-extra');
-    if (!ex.length) return;
-    ex.forEach(e => { e.style.display = ''; });
-    // لو القسم + الميكروب + العينة مش داخلين في السطر، نشيل الميكروب والعينة ونسيب الاسم والقسم
-    const parts = [l.querySelector('.cr-dept')].concat(Array.prototype.slice.call(ex)).filter(Boolean);
-    const need = parts.reduce((sum, e) => sum + e.scrollWidth, 0) + 6 * Math.max(0, parts.length - 1);
-    if (need > l.clientWidth + 1) {
-      ex.forEach(e => { e.style.display = 'none'; });
-    }
-  });
+  // كل القيم بتفضل ظاهرة: السطر بيلف لو ما دخلش، مش بنخبي حاجة
+  document.querySelectorAll('#caseListBody .cr-l2 .cx-extra').forEach(e => { e.style.display = ''; });
 }
 window.addEventListener('resize', () => { try { _fitCaseLines(); } catch (e) {} });
 // ════════════════════════════════════════════
@@ -12940,6 +12983,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const navH = nav.getBoundingClientRect().height;
     nav.style.top = hdrH + 'px';
     main.style.paddingTop = (hdrH + navH + 16) + 'px';
+    document.documentElement.style.setProperty('--hdr-h', Math.round(hdrH + navH) + 'px');
   }
   positionNav();
   window.addEventListener('resize', positionNav);
