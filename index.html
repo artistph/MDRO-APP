@@ -1030,8 +1030,10 @@ header { padding: 17px 14px; }
 
   /* ─── جدول الالتزام: بنية «نموذج د» بألوان MDRO ─── */
   #isoStickyHead {
-    position:sticky; top:var(--hdr-h, 0px); z-index:7;
-    background:var(--bg); padding-top:2px; padding-bottom:2px;
+    /* ثابت تماماً: sticky بمسافة ثابتة تساوي مسافته في أول الصفحة، بدون أي تحريك بالجافاسكريبت */
+    position:sticky; top:calc(var(--hdr-h, 0px) + 4px); z-index:7;
+    background:var(--bg); padding-top:0; padding-bottom:2px;
+    margin-top:-12px; transform:none; transition:none;
   }
   #isoStickyHead .iso-top-card { margin-bottom:8px; }
   #isoStickyHead .iso-head-card { margin-bottom:0; padding-bottom:8px; }
@@ -1048,36 +1050,49 @@ header { padding: 17px 14px; }
   .iso-body-card { margin-top:0; }
   .iso-tab { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:12.5px; }
   .iso-tab th, .iso-tab td { padding:9px 5px; text-align:center; vertical-align:middle; }
-  .iso-tab.iso-head { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .iso-tab.iso-head { border:2px solid rgba(26,127,168,.72); border-radius:12px; overflow:hidden; }
   .iso-tab.iso-head th {
-    background:#e9f2f9; color:#12324c; font-weight:800; font-size:11px;
-    border-bottom:1px solid var(--border); white-space:nowrap; line-height:1.25; padding:7px 4px;
+    background:#e9f2f9; color:#12324c; font-weight:800; font-size:13px;
+    border-bottom:1px solid var(--border); white-space:nowrap; line-height:1.25; padding:7px 4px; letter-spacing:-.2px;
   }
   .iso-tab.iso-head th:first-child { text-align:right; padding-right:12px; }
   .iso-tab .h-short { display:none; }
   /* فواصل عمودية شعرية بين الأعمدة */
   .iso-tab th + th, .iso-tab td + td { border-inline-start:1px solid var(--border); }
-  /* الهيراركية: العناوين أصغر، أسماء الأقسام أكبر وأوضح، الأرقام بينهما */
-  .iso-tab.iso-body td.iso-dept { font-size:13px; font-weight:800; }
+  /* الهيراركية: عناوين الأعمدة أكبر طبقة، أسماء الأقسام أصغر، والإجمالي يفضل الأكبر */
+  .iso-tab.iso-body td.iso-dept { font-size:11px; font-weight:800; }
   .iso-tab.iso-body td.iso-num, .iso-tab.iso-body td.iso-pct { font-size:12px; }
+  .iso-tab.iso-body tr.iso-total td.iso-dept { font-size:13px; }
   @media (max-width:640px) {
-    .iso-tab.iso-head th { font-size:10px; padding:6px 2px; letter-spacing:-.1px; }
+    .iso-tab.iso-head th { font-size:13px; padding:6px 2px; letter-spacing:-.2px; }
     .iso-tab.iso-head th:first-child { padding-right:9px; }
     .iso-tab .h-full { display:none; }
     .iso-tab .h-short { display:inline; }
     .iso-tab.iso-body td { padding:8px 3px; }
-    .iso-tab.iso-body td.iso-dept { font-size:13px; padding-right:9px; }
+    .iso-tab.iso-body td.iso-dept { font-size:10px; padding-right:9px; }
+    .iso-tab.iso-body tr.iso-total td.iso-dept { font-size:13px; }
+    /* الزرار الكبير على الموبايل: سطرين بنفس الارتفاع */
+    .iso-dept-entry-btn {
+      display:flex; flex-direction:column; justify-content:center; align-items:center; gap:1px;
+      height:51px; padding:0 12px; line-height:1.18;
+    }
+    .iso-dept-entry-btn .btn-dash { display:none; }
+    .iso-dept-entry-btn .btn-main { font-size:13px; line-height:1.2; }
+    .iso-dept-entry-btn .btn-sub { font-size:10.5px; line-height:1.2; font-weight:600; opacity:.72; }
+    .iso-dept-entry-btn .btn-sub::before { content:"("; }
+    .iso-dept-entry-btn .btn-sub::after { content:")"; }
   }
   .iso-tab.iso-body { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
   .iso-tab.iso-body td { border-bottom:1px solid var(--border); }
   .iso-tab.iso-body tbody tr:nth-child(even) td { background:var(--row-even); }
-  .iso-tab.iso-body td.iso-dept { text-align:right; font-weight:800; color:var(--text); padding-right:9px; white-space:normal; line-height:1.35; overflow-wrap:anywhere; }
+  .iso-tab.iso-body td.iso-dept { text-align:right; font-weight:800; color:var(--text); padding-right:9px; white-space:nowrap; line-height:1.35; }
   .iso-tab.iso-body td.iso-num { font-weight:800; color:var(--text); }
   .iso-tab.iso-body td.iso-pct { font-weight:800; white-space:nowrap; }
   .iso-tab.iso-body tr.iso-total td {
     background:linear-gradient(135deg,#e2f1f8 0%,#f3f9fc 100%);
     font-weight:800; color:var(--accent,#12657f); border-top:2px solid var(--accent,#1a7fa8); border-bottom:0;
   }
+  [data-dark="1"] .iso-tab.iso-head { border-color:rgba(63,157,196,.65); }
   [data-dark="1"] .iso-tab.iso-head th { background:#0f2540; color:#bcd7ea; }
   [data-dark="1"] .iso-tab.iso-body tbody tr:nth-child(even) td { background:#12283e; }
   [data-dark="1"] .iso-tab.iso-body td.iso-dept,
@@ -4397,7 +4412,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   <!-- المنطقة المثبتة: الزرار + عنوان الجدول + المستهدف + صف العناوين -->
   <div id="isoStickyHead">
     <div class="card iso-top-card">
-      <button onclick="openIsoDepts()" class="iso-dept-entry-btn">أقسام بها حالات مقاومة — متابعة العزل</button>
+      <button onclick="openIsoDepts()" class="iso-dept-entry-btn"><span class="btn-main">أقسام بها حالات مقاومة</span><span class="btn-dash"> — </span><span class="btn-sub">متابعة العزل</span></button>
     </div>
 
     <div class="card iso-head-card">
