@@ -3486,46 +3486,52 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   }
 
   /* ٢. نموذج الإدخال */
-  #tab-entry { padding-bottom: 86px; }
-  #tab-entry .form-section { margin-bottom: 12px; }
-  #tab-entry .form-section h3 {
+  .case-form-scope { padding-bottom: 86px; }
+  .case-form-scope .form-section { margin-bottom: 12px; }
+  .case-form-scope .form-section h3 {
     font-size: 11.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
-    color: var(--accent);
-    background: rgba(47,197,224,.10);
-    border-right: 3px solid var(--accent); border-radius: 6px;
+    color: #0D4B63;
+    background: #E7F3F9;
+    border-right: 3px solid #1E7F9B; border-radius: 6px;
     padding: 6px 10px; margin-bottom: 10px;
   }
-  [data-dark="1"] #tab-entry .form-section h3 { background: rgba(47,197,224,.14); }
-  #tab-entry .form-grid { gap: 8px; }
-  #tab-entry .field { gap: 4px; }
-  #tab-entry .field label { font-size: 11px; }
-  #tab-entry .field label .req { display: none; }
-  #tab-entry .field input, #tab-entry .field select, #tab-entry .field textarea {
+  /* الوضع الليلي: نفس الفكرة — شريط فاتح ونص غامق، مش شريط غامق */
+  [data-dark="1"] .case-form-scope .form-section h3 {
+    color: #0A3B4E;
+    background: #D8EAF3;
+    border-right-color: #1B7A96;
+  }
+  [data-dark="1"] .case-form-scope .form-section h3 span { color: #0A3B4E !important; }
+  .case-form-scope .form-grid { gap: 8px; }
+  .case-form-scope .field { gap: 4px; }
+  .case-form-scope .field label { font-size: 11px; }
+  .case-form-scope .field label .req { display: none; }
+  .case-form-scope .field input, .case-form-scope .field select, .case-form-scope .field textarea {
     height: 36px; padding: 0 10px; font-size: 13px; box-sizing: border-box;
   }
-  #tab-entry .field textarea { height: auto; min-height: 60px; padding: 9px 10px; }
-  #tab-entry .field select {
+  .case-form-scope .field textarea { height: auto; min-height: 60px; padding: 9px 10px; }
+  .case-form-scope .field select {
     -webkit-appearance: none; appearance: none;
     padding-left: 26px;
     background-color: var(--input-bg, #ffffff);
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7f96' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat: no-repeat; background-position: left 10px center; background-size: 10px 6px;
   }
-  [data-dark="1"] #tab-entry .field select {
+  [data-dark="1"] .case-form-scope .field select {
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%237a9ab5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>") !important;
     background-repeat: no-repeat !important;
     background-position: left 10px center !important;
     background-size: 10px 6px !important;
   }
-  #tab-entry .abx-display {
+  .case-form-scope .abx-display {
     min-height: 36px; padding: 7px 10px; font-size: 13px; box-sizing: border-box;
     display: flex; align-items: center;
   }
-  #tab-entry .field input.fnw-amber {
+  .case-form-scope .field input.fnw-amber {
     border-color: #E0A106 !important;
     box-shadow: 0 0 0 3px rgba(224,161,6,.16) !important;
   }
-  #tab-entry .entry-note {
+  .case-form-scope .entry-note {
     font-size: 11px; color: var(--text2); margin: 0 0 12px;
     display: flex; align-items: center; gap: 5px;
   }
@@ -3537,9 +3543,156 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     box-shadow: 0 -4px 16px rgba(0,0,0,.10);
   }
   #tab-entry.active #entryFooter { display: flex; }
+  /* حجم نص الحقول زي ما كان: 13px في كل المقاسات */
+  .case-form-scope .field input, .case-form-scope .field select, .case-form-scope .field textarea,
+  .case-form-scope .abx-display { font-size: 13px; }
+
+
+  /* ═══ قائمة منسدلة خاصة — نفس الشكل على الموبايل والديسكتوب ═══ */
+  .csel { position: relative; display: block; }
+  .csel > select { opacity: 0 !important; pointer-events: none !important; }
+  .csel > .csel-btn {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 10px 0 28px; box-sizing: border-box;
+    border: 1.5px solid var(--input-border, #d0dce8); border-radius: 8px;
+    background: var(--input-bg, #fff); color: var(--text, #1a2535);
+    font-family: inherit; font-size: 13px; text-align: right; cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .csel > .csel-btn .csel-label {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; text-align: right;
+  }
+  .csel > .csel-btn .csel-label.ph { color: var(--text2, #6b7f96); }
+  .csel > .csel-btn .csel-arrow {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 10px; height: 6px; pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7f96' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat center / 10px 6px;
+  }
+  [data-dark="1"] .csel > .csel-btn .csel-arrow {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%237a9ab5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .csel > .csel-btn:hover { border-color: var(--accent, #1a7fa8); }
+  .csel > .csel-btn:focus-visible,
+  .csel > .csel-btn.open { outline: none; border-color: var(--accent, #1a7fa8); box-shadow: 0 0 0 3px rgba(47,197,224,.20); }
+  .csel > .csel-btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .csel-panel {
+    position: fixed; z-index: 9000; box-sizing: border-box;
+    padding: 6px; border-radius: 12px;
+    background: var(--card, #fff); border: 1px solid var(--border, #d0dce8);
+    box-shadow: 0 16px 44px rgba(0,0,0,.30);
+    direction: rtl; font-family: inherit;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .csel-opt {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 36px; padding: 7px 10px; border-radius: 8px;
+    font-size: 13px; color: var(--text, #1a2535); cursor: pointer;
+    white-space: normal; word-break: break-word;
+  }
+  .csel-opt + .csel-opt { margin-top: 2px; }
+  .csel-opt .csel-tick { flex: none; width: 14px; text-align: center; color: var(--accent, #1a7fa8); font-weight: 800; }
+  .csel-opt .csel-txt { flex: 1 1 auto; min-width: 0; }
+  .csel-opt:hover, .csel-opt.active { background: rgba(47,197,224,.14); }
+  .csel-opt.sel { font-weight: 800; }
+
+  /* ═══ فوتر الحفظ — الخيار (أ): شريط رفيع ═══ */
+  #entryFooter {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: none; align-items: center; justify-content: flex-start;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--card, #fff); border-top: 1px solid var(--border, #d0dce8);
+    box-shadow: 0 -2px 10px rgba(0,0,0,.06);
+  }
+  #tab-entry.active #entryFooter { display: flex; }
+  #entryFooter .entry-actions { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; margin: 0 auto; }
+  #entryFooter .btn {
+    flex: 0 0 auto; height: 40px; padding: 0 20px; border-radius: 10px; font-size: 13px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  #entryFooter .btn-save { min-width: 132px; }
   @media (max-width: 500px) {
-    #tab-entry .field input, #tab-entry .field select, #tab-entry .field textarea,
-    #tab-entry .abx-display { font-size: 16px; }
+    #entryFooter .entry-actions { max-width: none; }
+    #entryFooter .btn { height: 40px; padding: 0 16px; }
+    #entryFooter .btn-save { min-width: 118px; }
+  }
+
+
+  /* ═══ فلتر تعديل الحالات: شريط مقسّم (segmented) تحت خانة البحث ═══ */
+  #dupFilterBar.case-filter {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 4px; border-radius: 12px;
+    background: var(--row-even, #eef3f8);
+    border: 1px solid var(--border, #d0dce8);
+  }
+  #dupFilterBar.case-filter .dup-filter-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-width: 0; height: auto; min-height: 42px; padding: 5px 6px;
+    border: 0; border-radius: 9px; background: transparent;
+    color: var(--text2, #6b7f96); font-family: inherit; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: background .15s, color .15s, box-shadow .15s;
+    white-space: nowrap; overflow: hidden;
+  }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-lbl { font-size: 11px; line-height: 1.25; }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-cnt {
+    font-size: 9.5px; font-weight: 800; line-height: 1.25;
+    background: transparent; padding: 0; color: inherit; opacity: .85;
+  }
+  @media (min-width: 700px) {
+    #dupFilterBar.case-filter .dup-filter-btn { flex-direction: row; min-height: 36px; gap: 7px; padding: 0 10px; }
+    #dupFilterBar.case-filter .dup-filter-btn .cf-lbl { font-size: 12px; }
+    #dupFilterBar.case-filter .dup-filter-btn .cf-cnt {
+      font-size: 10px; padding: 3px 7px; border-radius: 999px; background: rgba(107,127,150,.14); opacity: 1;
+    }
+  }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-lbl {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #dupFilterBar.case-filter .dup-filter-btn .cf-cnt {
+    flex: none; font-size: 10px; font-weight: 800; line-height: 1;
+    padding: 3px 6px; border-radius: 999px;
+    background: rgba(107,127,150,.14); color: inherit;
+  }
+  #dupFilterBar.case-filter .dup-filter-btn:hover { color: var(--text, #1a2535); }
+  #dupFilterBar.case-filter .dup-filter-btn.active {
+    background: var(--card, #fff); color: var(--accent, #1a7fa8);
+    box-shadow: 0 1px 3px rgba(21,45,70,.14);
+  }
+  #dupFilterBar.case-filter .dup-filter-btn.active .cf-cnt {
+    background: rgba(47,197,224,.20); color: var(--accent, #1a7fa8);
+  }
+  @media (max-width: 699px) {
+    #dupFilterBar.case-filter .dup-filter-btn.active .cf-cnt { background: transparent; color: inherit; }
+  }
+  [data-dark="1"] #dupFilterBar.case-filter { background: #0d2035; border-color: #1e3a58; }
+  [data-dark="1"] #dupFilterBar.case-filter .dup-filter-btn.active {
+    background: #17334f; color: #7fd7ef; box-shadow: 0 1px 3px rgba(0,0,0,.35);
+  }
+  [data-dark="1"] #dupFilterBar.case-filter .dup-filter-btn.active .cf-cnt {
+    background: rgba(47,197,224,.22); color: #9fe4f5;
+  }
+  @media (max-width: 400px) {
+    #dupFilterBar.case-filter .dup-filter-btn { font-size: 11px; gap: 4px; padding: 0 5px; }
+  }
+
+  /* الخيار (ب) للمقارنة: شرائح منفصلة فوق بعض */
+  #dupFilterBar.case-filter.chips {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 0;
+    background: transparent; border: 0;
+  }
+  #dupFilterBar.case-filter.chips .dup-filter-btn {
+    flex-direction: row; gap: 6px; min-height: 0; height: 32px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border, #d0dce8); background: var(--card, #fff);
+  }
+  #dupFilterBar.case-filter.chips .dup-filter-btn .cf-cnt {
+    font-size: 10px; padding: 2px 6px; border-radius: 999px; background: rgba(107,127,150,.16); opacity: 1;
+  }
+  #dupFilterBar.case-filter.chips .dup-filter-btn.active {
+    background: var(--accent, #1a7fa8); color: #fff; border-color: transparent;
+  }
+  #dupFilterBar.case-filter.chips .dup-filter-btn.active .cf-cnt {
+    background: rgba(255,255,255,.22); color: #fff;
   }
 
   /* ٣. قائمة الحالات */
@@ -3665,7 +3818,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 </div>
 
 <!-- ═══════════════ ENTRY ═══════════════ -->
-<div id="tab-entry" class="tab-content">
+<div id="tab-entry" class="tab-content case-form-scope">
   <div class="card">
     <div class="card-title"><span class="icon">➕</span> تسجيل حالة جديدة</div>
     <div class="entry-note">ⓘ جميع الحقول إلزامية ما لم يُذكر غير ذلك</div>
@@ -3823,8 +3976,10 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     <div id="entryAlert" class="alert alert-danger" style="display:none">⚠️ يرجى تعبئة جميع الحقول الإلزامية</div>
   </div>
   <div id="entryFooter">
-    <button class="btn btn-success" style="flex:1 1 auto;justify-content:center" onclick="saveCase()">✅ حفظ الحالة</button>
-    <button class="btn btn-outline" style="flex:0 0 auto" onclick="clearForm()">🗑 مسح</button>
+    <div class="entry-actions">
+      <button class="btn btn-success btn-save" onclick="saveCase()">✅ حفظ الحالة</button>
+      <button class="btn btn-outline" onclick="clearForm()">🗑 مسح</button>
+    </div>
   </div>
 </div>
 
@@ -3833,18 +3988,18 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   <div class="card">
     <div class="card-title"><span class="icon">✏️</span> تعديل الحالات – <span id="caseListLabel"></span></div>
     <div class="alert alert-info" style="margin-bottom:12px">📌 اضغط على أي حالة لفتح ملفها الكامل — التعديل والحذف من داخل الملف</div>
-    <div id="dupFilterBar" style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
-      <button class="dup-filter-btn active" data-dup="all" onclick="setDupFilter('all')">👥 الكل <span class="dup-cnt" id="dupCntAll"></span></button>
-      <button class="dup-filter-btn" data-dup="multi-culture" onclick="setDupFilter('multi-culture')">🧫 مزارع متعددة <span class="dup-cnt" id="dupCntCulture"></span></button>
-      <button class="dup-filter-btn" data-dup="multi-dept" onclick="setDupFilter('multi-dept')">🏥 أقسام متعددة <span class="dup-cnt" id="dupCntDept"></span></button>
-    </div>
     <div id="caseSearchWrap" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
       <input id="caseSearchInput" type="search" placeholder="ابحث بالاسم أو رقم الملف أو القسم أو التاريخ أو الميكروب أو العينة"
              oninput="setCaseQuery(this.value)"
              style="flex:1 1 auto;min-width:0;height:40px;border:1.5px solid var(--input-border,#d0dce8);border-radius:11px;background:var(--input-bg,#fff);color:var(--text,#1a2535);font-family:inherit;font-size:13px;padding:0 12px">
       <button class="btn btn-outline btn-sm" style="height:40px;flex:none" onclick="clearCaseQuery()">مسح</button>
     </div>
-    <div id="caseCount" style="font-size:11.5px;color:var(--text2,#6b7f96);margin-bottom:10px"></div>
+    <div id="dupFilterBar" class="case-filter">
+      <button class="dup-filter-btn active" data-dup="all" onclick="setDupFilter('all')"><span class="cf-lbl">الكل</span><span class="cf-cnt dup-cnt" id="dupCntAll"></span></button>
+      <button class="dup-filter-btn" data-dup="multi-culture" onclick="setDupFilter('multi-culture')"><span class="cf-lbl">مزارع متعددة</span><span class="cf-cnt dup-cnt" id="dupCntCulture"></span></button>
+      <button class="dup-filter-btn" data-dup="multi-dept" onclick="setDupFilter('multi-dept')"><span class="cf-lbl">أقسام متعددة</span><span class="cf-cnt dup-cnt" id="dupCntDept"></span></button>
+    </div>
+    <div id="caseCount" style="font-size:11.5px;color:var(--text2,#6b7f96);margin:8px 2px 10px"></div>
     <div id="caseListBody" class="case-list"></div>
     <div id="noCase" class="empty" style="display:none">
       <div class="icon">🔍</div><p>لا توجد نتائج مطابقة</p>
@@ -5778,7 +5933,7 @@ function refreshCaseList() {
     const tag   = extra ? '<span class="case-tag">🧫 إضافية</span>' : '';
     const open  = extra
       ? 'editAdditionalCulture(' + extra.caseId + ',' + extra.idx + ')'
-      : 'openIsoPatient(' + c.id + ')';
+      : 'openCaseProfile(' + c.id + ')';
     return '<div class="case-row" onclick="' + open + '" title="افتح ملف الحالة">' +
         '<div class="cr-l1"><span class="cr-name">' + esc(c.name) + '</span>' + tag + '</div>' +
         '<div class="cr-l2">' +
@@ -5818,6 +5973,328 @@ function _fitCaseLines() {
   });
 }
 window.addEventListener('resize', () => { try { _fitCaseLines(); } catch (e) {} });
+// ════════════════════════════════════════════
+// قائمة منسدلة خاصة بكل select في صفحة الإدخال
+// نفس الشكل على الموبايل والديسكتوب، مفيش قائمة المتصفح
+// ════════════════════════════════════════════
+let _cselOpen = null;
+
+function _cselSync(sel) {
+  const wrap = sel.parentNode;
+  if (!wrap || !wrap.classList || !wrap.classList.contains('csel')) return;
+  const btn = wrap.querySelector('.csel-btn');
+  const lbl = btn && btn.querySelector('.csel-label');
+  if (!lbl) return;
+  const o = sel.options[sel.selectedIndex];
+  const txt = o ? (o.textContent || '').trim() : '';
+  const placeholder = !txt || txt.indexOf('--') === 0 || (o && o.value === '');
+  lbl.textContent = txt || 'اختر';
+  lbl.classList.toggle('ph', !!placeholder);
+  btn.disabled = sel.disabled;
+}
+
+function _cselEnhance(sel) {
+  if (sel.dataset.csel) { _cselSync(sel); return; }
+  sel.dataset.csel = '1';
+  const wrap = document.createElement('div');
+  wrap.className = 'csel';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'csel-btn';
+  btn.innerHTML = '<span class="csel-label"></span><span class="csel-arrow"></span>';
+  wrap.appendChild(btn);
+  const w = sel.getBoundingClientRect().width;
+  if (w > 0) { wrap.style.width = Math.round(w) + 'px'; wrap.style.flex = '0 0 auto'; }
+  btn.addEventListener('click', e => { e.stopPropagation(); _cselToggle(sel); });
+  btn.addEventListener('keydown', e => _cselKey(e, sel));
+  sel.addEventListener('change', () => _cselSync(sel));
+  try { new MutationObserver(() => _cselSync(sel)).observe(sel, { childList: true, subtree: true }); } catch (e) {}
+  _cselSync(sel);
+}
+
+function _cselEnhanceAll() {
+  document.querySelectorAll('#tab-entry select').forEach(_cselEnhance);
+}
+
+function _cselClose() {
+  if (!_cselOpen) return;
+  const { panel, btn } = _cselOpen;
+  if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+  if (btn) btn.classList.remove('open');
+  _cselOpen = null;
+  document.removeEventListener('mousedown', _cselOutside, true);
+  window.removeEventListener('scroll', _cselClose, true);
+  window.removeEventListener('resize', _cselClose);
+}
+
+function _cselOutside(e) {
+  if (!_cselOpen) return;
+  if (_cselOpen.panel.contains(e.target) || _cselOpen.btn.contains(e.target)) return;
+  _cselClose();
+}
+
+function _cselToggle(sel) {
+  if (_cselOpen && _cselOpen.sel === sel) { _cselClose(); return; }
+  _cselClose();
+  const btn = sel.parentNode.querySelector('.csel-btn');
+  if (!btn) return;
+  const r = btn.getBoundingClientRect();
+  const panel = document.createElement('div');
+  panel.className = 'csel-panel';
+  const opts = Array.prototype.slice.call(sel.options);
+  panel.innerHTML = opts.map((o, i) =>
+    '<div class="csel-opt' + (i === sel.selectedIndex ? ' sel' : '') + '" data-i="' + i + '">' +
+      '<span class="csel-tick">' + (i === sel.selectedIndex ? '✓' : '') + '</span>' +
+      '<span class="csel-txt">' + (o.textContent || '').replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])) + '</span>' +
+    '</div>').join('');
+  const maxH = 280;
+  const below = window.innerHeight - r.bottom - 8;
+  const above = r.top - 8;
+  const openUp = below < Math.min(maxH, 160) && above > below;
+  panel.style.left = Math.round(r.left) + 'px';
+  panel.style.width = Math.round(r.width) + 'px';
+  panel.style.maxHeight = Math.min(maxH, openUp ? above : below) + 'px';
+  if (openUp) panel.style.bottom = Math.round(window.innerHeight - r.top + 6) + 'px';
+  else panel.style.top = Math.round(r.bottom + 6) + 'px';
+  document.body.appendChild(panel);
+
+  _cselOpen = { sel, panel, btn, idx: Math.max(0, sel.selectedIndex) };
+  btn.classList.add('open');
+  _cselPaint();
+
+  panel.addEventListener('click', e => {
+    const row = e.target.closest('.csel-opt');
+    if (row) _cselPick(+row.dataset.i);
+  });
+  document.addEventListener('mousedown', _cselOutside, true);
+  window.addEventListener('scroll', _cselClose, true);
+  window.addEventListener('resize', _cselClose);
+  try { btn.focus({ preventScroll: true }); } catch (e) {}
+}
+
+function _cselPaint() {
+  if (!_cselOpen) return;
+  const rows = Array.prototype.slice.call(_cselOpen.panel.querySelectorAll('.csel-opt'));
+  rows.forEach((r, i) => r.classList.toggle('active', i === _cselOpen.idx));
+  const act = rows[_cselOpen.idx];
+  if (act) {
+    const top = act.offsetTop, bot = top + act.offsetHeight;
+    const p = _cselOpen.panel;
+    if (top < p.scrollTop) p.scrollTop = top;
+    else if (bot > p.scrollTop + p.clientHeight) p.scrollTop = bot - p.clientHeight;
+  }
+}
+
+function _cselPick(i) {
+  if (!_cselOpen) return;
+  const sel = _cselOpen.sel;
+  if (i >= 0 && i < sel.options.length) {
+    sel.selectedIndex = i;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  _cselSync(sel);
+  _cselClose();
+}
+
+function _cselKey(e, sel) {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+    if (!_cselOpen || _cselOpen.sel !== sel) {
+      e.preventDefault();
+      _cselToggle(sel);
+      return;
+    }
+  }
+  if (!_cselOpen || _cselOpen.sel !== sel) return;
+  const n = sel.options.length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); _cselOpen.idx = Math.min(n - 1, _cselOpen.idx + 1); _cselPaint(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); _cselOpen.idx = Math.max(0, _cselOpen.idx - 1); _cselPaint(); }
+  else if (e.key === 'Home') { e.preventDefault(); _cselOpen.idx = 0; _cselPaint(); }
+  else if (e.key === 'End') { e.preventDefault(); _cselOpen.idx = n - 1; _cselPaint(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _cselPick(_cselOpen.idx); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); _cselClose(); }
+}
+
+// القوائم بتتفتح بمجرد ما التاب يبان، واللافتات بتتزامن مع أي تغيير برمجي
+document.addEventListener('DOMContentLoaded', _cselEnhanceAll);
+setTimeout(_cselEnhanceAll, 600);
+setInterval(() => {
+  try {
+    const t = document.getElementById('tab-entry');
+    if (t && t.classList.contains('active')) document.querySelectorAll('#tab-entry select').forEach(_cselSync);
+  } catch (e) {}
+}, 500);
+
+// ══════════════════════════════════════════════════════════
+// طبقات الحالة: الملف الكامل (قراءة + تعديل الحقول الناقصة)
+// والتعديل الكامل في نفس المكان — بدون تغيير التاب
+// ══════════════════════════════════════════════════════════
+window._caseLayerEl = null;
+
+function _caseLayerOpen(opts) {
+  _caseLayerClose();
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:var(--bg,#f4f7fb);z-index:9300;display:flex;flex-direction:column;direction:rtl;font-family:inherit';
+  const back = opts.back === false ? '' :
+    '<button data-act="back" style="flex:none;height:34px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">‹ رجوع</button>';
+  ov.innerHTML =
+    '<div style="flex:0 0 auto;background:var(--primary,#0f2a4a);padding:9px 12px;display:flex;align-items:center;gap:10px">' +
+      back +
+      '<div style="flex:1 1 auto;min-width:0">' +
+        '<div style="font-size:13.5px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (opts.title || '') + '</div>' +
+        (opts.sub ? '<div style="font-size:10.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + opts.sub + '</div>' : '') +
+      '</div>' +
+      '<button data-act="cancel" style="flex:none;height:34px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">إلغاء</button>' +
+    '</div>' +
+    '<div class="case-layer-body" style="flex:1 1 auto;overflow-y:auto;padding:12px 12px 96px"></div>' +
+    '<div class="case-layer-foot" style="position:absolute;left:0;right:0;bottom:0;background:var(--card,#fff);border-top:1px solid var(--border,#d0dce8);padding:8px 14px;display:flex;justify-content:flex-start">' +
+      '<div style="display:flex;gap:8px;align-items:center;width:100%;max-width:560px;margin:0 auto">' + (opts.footer || '') + '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+  const b = ov.querySelector('[data-act="back"]'); if (b) b.onclick = () => _caseLayerClose();
+  const c = ov.querySelector('[data-act="cancel"]'); if (c) c.onclick = () => _caseLayerClose();
+  window._caseLayerEl = ov;
+  return ov;
+}
+
+function _caseLayerClose() {
+  const ov = window._caseLayerEl;
+  if (!ov) return;
+  if (ov._movedCard) {
+    const tab = document.getElementById('tab-entry');
+    const foot = document.getElementById('entryFooter');
+    if (ov._cardTitle) { const t = ov._movedCard.querySelector('.card-title'); if (t) t.innerHTML = ov._cardTitle; }
+    if (tab) { if (foot) tab.insertBefore(ov._movedCard, foot); else tab.appendChild(ov._movedCard); }
+    ov._movedCard.style.margin = '';
+  }
+  if (ov.parentNode) ov.parentNode.removeChild(ov);
+  window._caseLayerEl = null;
+}
+
+// ── التعديل الكامل: نفس فورم الإدخال، جوّه طبقة، والتاب ما بيتغيرش ──
+function openEditLayer(id) {
+  if (!isEditor()) { toast('🚫 ليس لديك صلاحية لتعديل البيانات'); return; }
+  const c = getCases(currentYear, currentMonth).find(x => x.id === id);
+  if (!c) return;
+  const ov = _caseLayerOpen({
+    title: 'تعديل الحالة — ' + (c.name || ''),
+    sub: 'ملف ' + (c.file_no || '—') + ' · ' + (c.dept || ''),
+    footer: '<button class="btn btn-success btn-save" onclick="_saveFromLayer()">✅ حفظ</button>' +
+            '<button class="btn btn-outline" onclick="_caseLayerClose()">إلغاء</button>'
+  });
+  const body = ov.querySelector('.case-layer-body');
+  body.classList.add('case-form-scope');
+  const card = document.querySelector('#tab-entry .card');
+  if (card) {
+    card.style.margin = '0';
+    const ttl = card.querySelector('.card-title');
+    if (ttl) { ov._cardTitle = ttl.innerHTML; ttl.innerHTML = '<span class="icon">✏️</span> تعديل حالة'; }
+    body.appendChild(card);
+    ov._movedCard = card;
+  }
+  _fillCaseForm(c);
+}
+
+function _saveFromLayer() {
+  saveCase();
+  setTimeout(() => {
+    const w = document.getElementById('fileNoDuplicateWarning');
+    const a = document.getElementById('entryAlert');
+    const blocked = (w && getComputedStyle(w).display !== 'none') || (a && a.style.display === 'block');
+    if (!blocked) _caseLayerClose();
+  }, 320);
+}
+
+// ── الملف الكامل للحالة ──
+function openCaseProfile(id) {
+  const c = getCases(currentYear, currentMonth).find(x => x.id === id);
+  if (!c) return;
+  const esc = v => (v == null ? '' : String(v)).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const row = (l, v) => '<div class="iso-info-row"><span class="label">' + l + '</span><span class="value">' + (v ? esc(v) : '—') + '</span></div>';
+  const micro = [c.genus, c.species].filter(Boolean).join(' ');
+  const abx = (key, label) =>
+    '<div class="field" style="grid-column:1/-1">' +
+      '<label>' + label + '</label>' +
+      '<div class="abx-field-wrap">' +
+        '<div class="abx-display" onclick="_abxProfilePick(\'' + key + '\')">' + (c[key] ? esc(c[key]) : 'اضغط لاختيار المضادات...') + '</div>' +
+        '<input type="hidden" id="pf_' + key + '" value="' + esc(c[key] || '') + '">' +
+      '</div>' +
+    '</div>';
+  const body =
+    '<div class="card" style="margin-bottom:10px">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+        '<div style="flex:1 1 auto;font-weight:800;font-size:13.5px;color:var(--text)">📋 الملف الكامل</div>' +
+        (isEditor() ? '<button onclick="openEditLayer(' + c.id + ')" style="flex:none;height:32px;padding:0 12px;border-radius:9px;border:0;background:var(--accent,#1a7fa8);color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">✏️ تعديل</button>' : '') +
+      '</div>' +
+      row('الاسم', c.name) + row('رقم الملف', c.file_no) + row('القسم', c.dept) +
+      row('العمر', c.age) + row('الجنس', c.gender) + row('التشخيص', c.diagnosis) + row('تاريخ الدخول', c.admit_date) +
+    '</div>' +
+    '<div class="card" style="margin-bottom:10px">' +
+      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:6px">🧫 الميكروب والعينة</div>' +
+      row('الميكروب', micro) + row('نمط المقاومة', c.resistance) + row('نوع العينة', c.sample) +
+      row('تاريخ سحب المزرعة', c.culture_date) + row('تاريخ ظهور النتيجة', c.result_date) +
+    '</div>' +
+    '<div class="card" style="margin-bottom:10px">' +
+      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:8px">💊 المضادات</div>' +
+      '<div class="form-grid" style="grid-template-columns:1fr">' +
+        abx('resistant', 'المضادات المقاومة (Resistant)') +
+        abx('sensitive', 'Sensitive') +
+        abx('intermediate', 'Intermediate Sensitivity') +
+      '</div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:8px">🩸 مزرعة الدم وحالة العزل</div>' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>مزرعة دم بنفس الميكروب خلال ١٤ يوم</label>' +
+          '<select id="pf_blood_culture"><option value="">-- اختر --</option><option' + (c.blood_culture === 'نعم' ? ' selected' : '') + '>نعم</option><option' + (c.blood_culture === 'لا' ? ' selected' : '') + '>لا</option></select></div>' +
+        '<div class="field"><label>تاريخ مزرعة الدم السابقة</label>' +
+          '<input type="date" id="pf_prev_culture_date" value="' + esc(c.prev_culture_date || '') + '"></div>' +
+        '<div class="field" style="grid-column:1/-1"><label>وضع الحالة</label>' +
+          '<select id="pf_case_status">' +
+            '<option value="isolated"' + (c.case_status === 'isolated' ? ' selected' : '') + '>موجودة وتم عزلها</option>' +
+            '<option value="death_before"' + (c.case_status === 'death_before' ? ' selected' : '') + '>وفاة قبل ظهور النتيجة</option>' +
+            '<option value="discharge_before"' + (c.case_status === 'discharge_before' ? ' selected' : '') + '>خروج قبل ظهور النتيجة</option>' +
+          '</select></div>' +
+      '</div>' +
+    '</div>';
+
+  const ov = _caseLayerOpen({
+    title: '👤 ' + (c.name || ''),
+    sub: 'ملف ' + (c.file_no || '—') + ' · ' + (c.dept || ''),
+    footer: '<button class="btn btn-success btn-save" onclick="saveCaseProfile(' + c.id + ')">✅ حفظ</button>' +
+            '<button class="btn btn-outline" onclick="_caseLayerClose()">إلغاء</button>'
+  });
+  ov.querySelector('.case-layer-body').innerHTML = body;
+  ov._caseLayerBody = ov.querySelector('.case-layer-body');
+}
+
+function _abxProfilePick(key) {
+  const el = document.getElementById('pf_' + key);
+  if (!el) return;
+  window._abxExternalField = el;
+  openAbxPicker(key);
+}
+
+function saveCaseProfile(id) {
+  const cases = getCases(currentYear, currentMonth);
+  const c = cases.find(x => x.id === id);
+  if (!c) { _caseLayerClose(); return; }
+  const val = k => { const el = document.getElementById('pf_' + k); return el ? el.value.trim() : (c[k] || ''); };
+  c.resistant = val('resistant');
+  c.sensitive = val('sensitive');
+  c.intermediate = val('intermediate');
+  c.blood_culture = val('blood_culture');
+  c.prev_culture_date = val('prev_culture_date');
+  c.case_status = val('case_status') || 'isolated';
+  saveCases(currentYear, currentMonth, cases);
+  _caseLayerClose();
+  try { refreshCaseList(); } catch (e) {}
+  try { refreshReport(); } catch (e) {}
+  toast('تم حفظ بيانات الملف ✅');
+}
+
 // رقم الملف: إطار أمبر لما تحذير التكرار يظهر
 (function () {
   const warn = document.getElementById('fileNoDuplicateWarning');
@@ -7103,7 +7580,8 @@ function renderIsoPatient(c) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <div style="font-weight:700;color:var(--text);font-size:14px">📋 بيانات المريض</div>
         ${isEditor() && !isTransferredAway ? `<div style="display:flex;gap:6px;flex:none">
-          <button onclick="editCaseFromProfile(${c.id})" style="background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">✏️ تعديل</button>
+          <button onclick="openCaseProfile(${c.id})" style="background:rgba(26,127,168,.12);color:var(--accent,#1a7fa8);border:1px solid rgba(26,127,168,.35);border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">📄 الملف الكامل</button>
+          <button onclick="openEditLayer(${c.id})" style="background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">✏️ تعديل</button>
           <button onclick="deleteCaseFromProfile(${c.id})" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">🗑 حذف</button>
         </div>` : ''}
       </div>
@@ -8354,6 +8832,12 @@ function editCase(id) {
   if (!c) return;
   switchTab('entry');
   setTimeout(() => {
+    _fillCaseForm(c);
+  }, 100);
+}
+
+function _fillCaseForm(c) {
+  {
     document.getElementById('f_name').value = c.name||'';
     document.getElementById('f_file_no').value = c.file_no||'';
     // age
@@ -8392,10 +8876,12 @@ function editCase(id) {
       document.getElementById('prev_culture_wrap').style.display='block';
       document.getElementById('f_prev_culture_date').value = c.prev_culture_date;
     }
-    window._editingCaseId = id;
+    window._editingCaseId = c.id;
     const saveBtn = document.querySelector('.btn.btn-success[onclick="saveCase()"]');
     if (saveBtn) saveBtn.textContent = '💾 حفظ التعديل';
-  }, 100);
+    // لافتات القوائم المنسدلة الخاصة بتتزامن مع القيم الجديدة
+    try { document.querySelectorAll('#tab-entry select').forEach(_cselSync); } catch (e) {}
+  }
 }
 
 // ── حذف حالة من داخل البروفايل: الحذف نفسه بيتأكد، وبعدين نقفل الطبقة ──
@@ -12548,7 +13034,8 @@ const ABX_LABELS = {
 
 function openAbxPicker(target) {
   _abxTarget = target;
-  const cur = document.getElementById('f_' + target).value;
+  const _ext = window._abxExternalField;
+  const cur = (_ext ? _ext.value : document.getElementById('f_' + target).value) || '';
   _abxSelected = new Set(
     cur ? cur.split(' - ').map(s => s.trim()).filter(Boolean) : []
   );
@@ -12561,8 +13048,7 @@ function openAbxPicker(target) {
 function renderAbxGrid() {
   const grid = document.getElementById('abxPickerGrid');
   grid.innerHTML = '';
-  // أبجدي، والشبكة متساوية — مفيش اسم بيتقطع
-  const sorted = ABX_LIST.slice().sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  const sorted = _abxSorted();
   sorted.forEach(abx => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -12577,51 +13063,71 @@ function renderAbxGrid() {
   });
 }
 
-// تخطيط شبكة المضادات: اسم طويل ياخد الصف كله، وآخر عنصر يكمّل صفه — مفيش قطع ولا فراغ
+// ترتيب المضادات: أبجدي، وآخر تلاتة زي ما اتطلبوا بالظبط
+// (Trimethoprim/Sulfamethoxazole لوحده، وبعده Trimethoprim و Vancomycin جنب بعض)
+function _abxSorted() {
+  const tail = ['Trimethoprim/Sulfamethoxazole', 'Trimethoprim', 'Vancomycin'];
+  const rest = ABX_LIST.filter(a => tail.indexOf(a) < 0)
+                       .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  return rest.concat(tail);
+}
+
+// تخطيط الشبكة: اسم طويل ياخد صف كامل، وآخر اتنين بيتقاسموا الصف بالتساوي
 function _abxLayoutGrid() {
   const grid = document.getElementById('abxPickerGrid');
   if (!grid) return;
   const btns = Array.prototype.slice.call(grid.querySelectorAll('.abx-btn'));
   if (!btns.length) return;
-  btns.forEach(b => { b.style.gridColumn = ''; });
 
-  // ١) أي اسم مش داخل في سطر واحد جوه عموده → ياخد الصف بالكامل
-  btns.forEach(b => { if (b.scrollHeight > b.clientHeight + 1) b.style.gridColumn = '1 / -1'; });
+  const gap = 8, minW = 140, pad = 32;
+  const avail = Math.max(0, grid.clientWidth - pad);
+  let cols = Math.floor((avail + gap) / (minW + gap));
+  cols = Math.max(2, Math.min(4, cols || 2));
+  const units = cols * 2;
+  grid.style.gridTemplateColumns = 'repeat(' + units + ', minmax(0, 1fr))';
+  btns.forEach(b => { b.style.gridColumn = 'span 2'; });
 
-  // ٢) عدد الأعمدة من أول صف (أول عناصر مش ممتدة)
-  const lefts = [];
-  for (const b of btns) {
-    if (b.style.gridColumn) break;
-    const l = Math.round(b.getBoundingClientRect().left);
-    if (lefts.indexOf(l) < 0) lefts.push(l);
+  // Trimethoprim/Sulfamethoxazole لوحده على صف كامل
+  const longIdx = btns.findIndex(b => b.textContent.trim() === 'Trimethoprim/Sulfamethoxazole');
+  if (longIdx >= 0) {
+    btns[longIdx].style.gridColumn = '1 / -1';
+    const rem = longIdx % cols;
+    if (rem && longIdx > 0) btns[longIdx - 1].style.gridColumn = 'span ' + (2 + (cols - rem) * 2);
   }
-  const cols = lefts.length;
-  if (cols < 2) return;
 
-  // ٣) آخر عنصر: لو صفه ناقص، يمد نفسه على الباقي
-  const last = btns[btns.length - 1];
-  if (last.style.gridColumn) return;
-  const lastTop = Math.round(last.getBoundingClientRect().top);
-  const inRow = btns.filter(b => !b.style.gridColumn && Math.round(b.getBoundingClientRect().top) === lastTop).length;
-  if (inRow > 0 && inRow < cols) last.style.gridColumn = 'span ' + (cols - inRow + 1);
+  // آخر اتنين: نص الصف لكل واحد، حتى لو الشبكة تلاتة
+  const n = btns.length;
+  if (n >= 2) {
+    btns[n - 2].style.gridColumn = 'span ' + cols;
+    btns[n - 1].style.gridColumn = 'span ' + cols;
+  }
 }
+
 window.addEventListener('resize', () => {
   try { if (document.getElementById('abxPickerOverlay').classList.contains('open')) _abxLayoutGrid(); } catch (e) {}
 });
 
 function confirmAbxPicker() {
   const val = [..._abxSelected].join(' - ');
-  document.getElementById('f_' + _abxTarget).value = val;
-  const disp = document.getElementById('disp_' + _abxTarget);
-  if (val) {
-    disp.textContent = val;
-    disp.style.color = '';
-    disp.style.fontStyle = '';
+  const _ext = window._abxExternalField;
+  if (_ext) {
+    _ext.value = val;
+    const d = _ext.parentNode ? _ext.parentNode.querySelector('.abx-display') : null;
+    if (d) { d.textContent = val || 'اضغط لاختيار المضادات...'; d.style.color = val ? '' : 'var(--text2,#6b7f96)'; d.style.fontStyle = val ? '' : 'italic'; }
   } else {
-    disp.textContent = 'اضغط لاختيار المضادات...';
-    disp.style.color = 'var(--text2,#6b7f96)';
-    disp.style.fontStyle = 'italic';
+    document.getElementById('f_' + _abxTarget).value = val;
+    const disp = document.getElementById('disp_' + _abxTarget);
+    if (val) {
+      disp.textContent = val;
+      disp.style.color = '';
+      disp.style.fontStyle = '';
+    } else {
+      disp.textContent = 'اضغط لاختيار المضادات...';
+      disp.style.color = 'var(--text2,#6b7f96)';
+      disp.style.fontStyle = 'italic';
+    }
   }
+  window._abxExternalField = null;
   closeAbxPicker();
 }
 
