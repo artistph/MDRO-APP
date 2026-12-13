@@ -2941,16 +2941,16 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     color: inherit; border-radius: 9px; padding: 5px 8px;
     font-family: inherit; font-size: 13px; font-weight: 700;
   }
-  .year-slot .yr-label { font-size: 11.5px; opacity: .7; }
+  .year-slot .yr-label { font-size: 12.5px; opacity: 1; }
 }
 
 @media (min-width: 501px) {
   /* خانة السنة: إطار واضح في الوضعين */
   .year-slot #selYear {
-    width: 88px !important; text-align: center;
+    width: 88px !important; height: 32px; text-align: center;
     background: #ffffff; border: 1px solid rgba(122,152,182,.55);
-    color: #12202e; border-radius: 9px; padding: 5px 6px 5px 22px;
-    font-family: inherit; font-size: 13px; font-weight: 700;
+    color: #12202e; border-radius: 9px; padding: 0 22px;
+    font-family: inherit; font-size: 13px; font-weight: 700; box-sizing: border-box;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px rgba(21,45,70,.10);
     -webkit-appearance: none; appearance: textfield;
   }
@@ -3166,12 +3166,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   /* خانة السنة: إطار واضح + أسهم جوّه الإطار */
   .year-slot { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; }
   #tab-home .card-title { display: flex; align-items: center; gap: 8px; }
-  .year-slot .yr-label { font-size: 11px; opacity: .7; }
+  .year-slot .yr-label { font-size: 12px; opacity: 1; }
   .year-slot #selYear {
-    width: 78px !important; text-align: center;
+    width: 78px !important; height: 32px; text-align: center;
     background: #ffffff; border: 1px solid rgba(122,152,182,.55);
-    color: #12202e; border-radius: 9px; padding: 4px 5px 4px 20px;
-    font-family: inherit; font-size: 12.5px; font-weight: 700;
+    color: #12202e; border-radius: 9px; padding: 0 20px;
+    font-family: inherit; font-size: 12.5px; font-weight: 700; box-sizing: border-box;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px rgba(21,45,70,.10);
     -webkit-appearance: none; appearance: textfield;
   }
@@ -3401,7 +3401,6 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     .nav .nav-fence .drawer-toggle { width: 37px; height: 42px; margin-right: 0; }
     .nav { overscroll-behavior: contain; scroll-snap-type: none; }
     .nav button { transition: none; }
-    .nav { position: relative; }
   }
 
   /* أيقونة القائمة: SVG مش شرطات */
@@ -3465,6 +3464,142 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   [data-dark="1"] .nav button.active {
     border-color: rgba(255,255,255,.32) !important;
     box-shadow: 0 0 0 1px rgba(47,197,224,.60), 0 2px 10px rgba(47,197,224,.30) !important;
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     TIDY PASS — 2026-12
+     tab bar 501-1000, entry form, case list, popup shell
+     ═══════════════════════════════════════════════════════════ */
+
+  /* ١. شريط التبويبات من ٥٠١ لـ ١٠٠٠: صف واحد بيفضل بيتزحلق، مفيش شرائح مقطوعة */
+  @media (min-width: 501px) and (max-width: 1000px) {
+    .nav { gap: 5px; padding: 0 10px; overflow: hidden !important; }
+    .nav-scroll {
+      flex: 1 1 auto; min-width: 0; height: 100%;
+      display: flex; align-items: center; gap: 5px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    }
+    .nav-scroll::-webkit-scrollbar { display: none; }
+    .nav-scroll button { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
+    .nav .nav-fence { position: static !important; margin: 0 !important; flex: 0 0 auto; }
+  }
+
+  /* ٢. نموذج الإدخال */
+  #tab-entry { padding-bottom: 86px; }
+  #tab-entry .form-section { margin-bottom: 12px; }
+  #tab-entry .form-section h3 {
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+    color: var(--accent);
+    background: rgba(47,197,224,.10);
+    border-right: 3px solid var(--accent); border-radius: 6px;
+    padding: 6px 10px; margin-bottom: 10px;
+  }
+  [data-dark="1"] #tab-entry .form-section h3 { background: rgba(47,197,224,.14); }
+  #tab-entry .form-grid { gap: 8px; }
+  #tab-entry .field { gap: 4px; }
+  #tab-entry .field label { font-size: 11px; }
+  #tab-entry .field label .req { display: none; }
+  #tab-entry .field input, #tab-entry .field select, #tab-entry .field textarea {
+    height: 36px; padding: 0 10px; font-size: 13px; box-sizing: border-box;
+  }
+  #tab-entry .field textarea { height: auto; min-height: 60px; padding: 9px 10px; }
+  #tab-entry .field select {
+    -webkit-appearance: none; appearance: none;
+    padding-left: 26px;
+    background-color: var(--input-bg, #ffffff);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7f96' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat; background-position: left 10px center; background-size: 10px 6px;
+  }
+  [data-dark="1"] #tab-entry .field select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%237a9ab5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>") !important;
+    background-repeat: no-repeat !important;
+    background-position: left 10px center !important;
+    background-size: 10px 6px !important;
+  }
+  #tab-entry .abx-display {
+    min-height: 36px; padding: 7px 10px; font-size: 13px; box-sizing: border-box;
+    display: flex; align-items: center;
+  }
+  #tab-entry .field input.fnw-amber {
+    border-color: #E0A106 !important;
+    box-shadow: 0 0 0 3px rgba(224,161,6,.16) !important;
+  }
+  #tab-entry .entry-note {
+    font-size: 11px; color: var(--text2); margin: 0 0 12px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  #entryFooter {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: none; gap: 8px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--card, #fff); border-top: 1px solid var(--border, #d0dce8);
+    box-shadow: 0 -4px 16px rgba(0,0,0,.10);
+  }
+  #tab-entry.active #entryFooter { display: flex; }
+  @media (max-width: 500px) {
+    #tab-entry .field input, #tab-entry .field select, #tab-entry .field textarea,
+    #tab-entry .abx-display { font-size: 16px; }
+  }
+
+  /* ٣. قائمة الحالات */
+  .case-list { display: flex; flex-direction: column; gap: 8px; }
+  .case-row {
+    background: var(--card, #fff); border: 1px solid var(--border, #d0dce8);
+    border-radius: 12px; padding: 9px 12px; cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .case-row:hover { border-color: var(--accent, #1a7fa8); box-shadow: 0 2px 10px rgba(21,45,70,.10); }
+  .case-row:active { transform: scale(.995); }
+  .cr-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .cr-name {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 13.5px; font-weight: 800; color: var(--text, #1a2535); line-height: 19px;
+  }
+  .cr-l2 {
+    display: flex; align-items: center; gap: 6px; margin-top: 3px; min-width: 0;
+    font-size: 11.5px; color: var(--text2, #6b7f96); line-height: 16px;
+  }
+  .cr-dept { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr-micro, .cr-spec { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr-file, .cr-date { display: none; }
+  .case-tag {
+    flex: none; margin-inline-start: 6px; font-size: 9.5px; font-weight: 800;
+    color: var(--accent, #1a7fa8); background: rgba(47,197,224,.14);
+    border: 1px solid rgba(47,197,224,.32); border-radius: 999px; padding: 1px 6px;
+  }
+  @media (min-width: 700px) {
+    .case-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+    .cr-l1, .cr-l2 { display: contents; }
+    .cr-file {
+      display: block; order: 1; flex: 0 0 auto; min-width: 54px;
+      font-size: 11.5px; font-weight: 800; color: var(--text2, #6b7f96);
+    }
+    .cr-date { display: block; order: 2; flex: 0 0 auto; min-width: 84px; font-size: 11.5px; color: var(--text2, #6b7f96); }
+    .cr-name { order: 3; flex: 0 1 auto; max-width: 32%; }
+    .cr-dept { order: 4; flex: 1 1 auto; }
+    .cr-micro { order: 5; flex: 0 0 auto; max-width: 26%; }
+    .cr-spec { order: 6; flex: 0 0 auto; max-width: 20%; }
+    .cr-micro.cx-hidden, .cr-spec.cx-hidden { display: block; }
+  }
+
+  /* ٤. شبكة المضادات */
+  #abxPickerGrid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px; padding: 14px 16px; overflow-y: auto; flex: 1; align-content: start;
+  }
+  .abx-btn {
+    width: 100%; height: auto; min-height: 36px; padding: 8px 10px; border-radius: 10px;
+    font-size: 12.5px; line-height: 1.3; text-align: center; box-sizing: border-box;
+    font-family: inherit; cursor: pointer; white-space: normal;
+    word-break: break-word; overflow-wrap: anywhere; overflow: visible;
+    border: 1.5px solid var(--border, #d0dce8);
+    background: var(--bg, #f0f4f8); color: var(--text, #1a2535);
+    transition: all .15s; user-select: none;
+  }
+  @media (min-width: 700px) {
+    #abxPickerOverlay { align-items: center; }
+    #abxPickerBox { border-radius: 16px; max-width: 560px; max-height: 82vh; }
   }
 </style>
 </head>
@@ -3533,6 +3668,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 <div id="tab-entry" class="tab-content">
   <div class="card">
     <div class="card-title"><span class="icon">➕</span> تسجيل حالة جديدة</div>
+    <div class="entry-note">ⓘ جميع الحقول إلزامية ما لم يُذكر غير ذلك</div>
 
     <div class="form-section">
       <h3>بيانات المريض</h3>
@@ -3549,7 +3685,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
           <label><span class="req">*</span> السن</label>
           <div style="display:flex;gap:6px;align-items:center">
             <input type="number" id="f_age_val" placeholder="الرقم" min="0" style="flex:1;min-width:0">
-            <select id="f_age_unit" style="width:90px;padding:7px 6px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px">
+            <select id="f_age_unit" style="width:90px;flex:none">
               <option value="سنة">سنة</option>
               <option value="شهر">شهر</option>
               <option value="يوم">يوم</option>
@@ -3685,10 +3821,10 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     </div>
 
     <div id="entryAlert" class="alert alert-danger" style="display:none">⚠️ يرجى تعبئة جميع الحقول الإلزامية</div>
-    <div class="btn-bar">
-      <button class="btn btn-success" onclick="saveCase()">✅ حفظ الحالة</button>
-      <button class="btn btn-outline" onclick="clearForm()">🗑 مسح</button>
-    </div>
+  </div>
+  <div id="entryFooter">
+    <button class="btn btn-success" style="flex:1 1 auto;justify-content:center" onclick="saveCase()">✅ حفظ الحالة</button>
+    <button class="btn btn-outline" style="flex:0 0 auto" onclick="clearForm()">🗑 مسح</button>
   </div>
 </div>
 
@@ -3696,44 +3832,22 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 <div id="tab-editcases" class="tab-content">
   <div class="card">
     <div class="card-title"><span class="icon">✏️</span> تعديل الحالات – <span id="caseListLabel"></span></div>
-    <div class="alert alert-info" style="margin-bottom:12px">📌 اضغط على ✏️ لتعديل حالة — سيفتح فورم الإضافة ومملوء ببياناتها</div>
+    <div class="alert alert-info" style="margin-bottom:12px">📌 اضغط على أي حالة لفتح ملفها الكامل — التعديل والحذف من داخل الملف</div>
     <div id="dupFilterBar" style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
       <button class="dup-filter-btn active" data-dup="all" onclick="setDupFilter('all')">👥 الكل <span class="dup-cnt" id="dupCntAll"></span></button>
       <button class="dup-filter-btn" data-dup="multi-culture" onclick="setDupFilter('multi-culture')">🧫 مزارع متعددة <span class="dup-cnt" id="dupCntCulture"></span></button>
       <button class="dup-filter-btn" data-dup="multi-dept" onclick="setDupFilter('multi-dept')">🏥 أقسام متعددة <span class="dup-cnt" id="dupCntDept"></span></button>
     </div>
-    <div class="tbl-wrap">
-      <table id="editCasesTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>اسم المريض</th>
-            <th>الملف</th>
-            <th>السن</th>
-            <th>الجنس</th>
-            <th>التشخيص</th>
-            <th>القسم</th>
-            <th>تاريخ الدخول</th>
-            <th>تاريخ المزرعة</th>
-            <th>تاريخ النتيجة</th>
-            <th>Genus</th>
-            <th>Species</th>
-            <th>نمط المقاومة</th>
-            <th>نوع العينة</th>
-            <th>Resistant</th>
-            <th>Sensitive</th>
-            <th>Intermediate</th>
-            <th>مزرعة دم؟</th>
-            <th>أجهزة اختراقية</th>
-            <th>عوامل الخطورة</th>
-            <th>إجراء</th>
-          </tr>
-        </thead>
-        <tbody id="caseListBody"></tbody>
-      </table>
+    <div id="caseSearchWrap" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <input id="caseSearchInput" type="search" placeholder="ابحث بالاسم أو رقم الملف أو القسم أو التاريخ أو الميكروب أو العينة"
+             oninput="setCaseQuery(this.value)"
+             style="flex:1 1 auto;min-width:0;height:40px;border:1.5px solid var(--input-border,#d0dce8);border-radius:11px;background:var(--input-bg,#fff);color:var(--text,#1a2535);font-family:inherit;font-size:13px;padding:0 12px">
+      <button class="btn btn-outline btn-sm" style="height:40px;flex:none" onclick="clearCaseQuery()">مسح</button>
     </div>
+    <div id="caseCount" style="font-size:11.5px;color:var(--text2,#6b7f96);margin-bottom:10px"></div>
+    <div id="caseListBody" class="case-list"></div>
     <div id="noCase" class="empty" style="display:none">
-      <div class="icon">🔬</div><p>لا توجد حالات مسجلة لهذا الشهر</p>
+      <div class="icon">🔍</div><p>لا توجد نتائج مطابقة</p>
     </div>
   </div>
 </div>
@@ -5620,62 +5734,99 @@ function refreshCaseList() {
   const lbl = `${MONTHS[currentMonth]} ${currentYear}`;
   const lblEl = document.getElementById('caseListLabel');
   if (lblEl) lblEl.textContent = lbl;
-  const tbody = document.getElementById('caseListBody');
-  if (!tbody) return;
-  if (cases.length === 0) {
-    tbody.innerHTML = '';
-    const noCase = document.getElementById('noCase');
+  const list = document.getElementById('caseListBody');
+  if (!list) return;
+  const noCase = document.getElementById('noCase');
+
+  // ── بناء الصفوف (مع المزارع الإضافية لو فلتر المزارع المتعددة) ──
+  let items = [];
+  if (_dupFilter === 'multi-culture') {
+    cases.forEach(c => {
+      items.push({ c, extra: null });
+      const pr = profiles[c.id];
+      const extras = (pr && pr.additionalCultures) || [];
+      extras.forEach((ac, idx) => items.push({ c: { ...c, ...ac }, extra: { caseId: c.id, idx } }));
+    });
+  } else {
+    items = cases.map(c => ({ c, extra: null }));
+  }
+
+  // ── البحث: الاسم، رقم الملف، القسم، التواريخ، الميكروب، العينة ──
+  const q = (_caseQuery || '').trim().toLowerCase();
+  const _hay = c => [
+    c.name, c.file_no, c.dept, c.admit_date, c.culture_date, c.result_date,
+    [c.genus, c.species].filter(Boolean).join(' '), c.genus, c.species, c.sample
+  ].map(v => (v == null ? '' : String(v).toLowerCase()));
+
+  const shown = q ? items.filter(it => _hay(it.c).some(v => v.includes(q))) : items;
+
+  const cnt = document.getElementById('caseCount');
+  if (cnt) cnt.textContent = shown.length + ' من ' + items.length + ' حالة';
+
+  if (!shown.length) {
+    list.innerHTML = '';
     if (noCase) noCase.style.display = 'block';
     return;
   }
-  const noCase = document.getElementById('noCase');
   if (noCase) noCase.style.display = 'none';
-  let _rn = 0;
-  const _row = (c, extra) => `
-    <tr${extra ? ' style="background:var(--row-extra)"' : ''}>
-      <td>${++_rn}</td>
-      <td style="white-space:nowrap">${c.name}${extra ? ' <span style="font-size:10px;font-weight:700;color:#fff;background:var(--accent,#1a7fa8);padding:1px 7px;border-radius:8px">🧫 إضافية</span>' : ''}</td>
-      <td>${c.file_no||''}</td>
-      <td>${c.age||''}</td>
-      <td>${c.gender||''}</td>
-      <td style="font-size:11px;max-width:120px">${c.diagnosis||''}</td>
-      <td style="font-size:11px">${c.dept||''}</td>
-      <td style="white-space:nowrap">${c.admit_date||''}</td>
-      <td style="white-space:nowrap">${c.culture_date||''}</td>
-      <td style="white-space:nowrap">${c.result_date||''}</td>
-      <td>${c.genus||''}</td>
-      <td style="font-size:11px">${c.species||''}</td>
-      <td><span class="rate-badge rate-high">${c.resistance||''}</span></td>
-      <td style="font-size:11px">${c.sample||''}</td>
-      <td style="font-size:11px;max-width:100px">${c.resistant||''}</td>
-      <td style="font-size:11px;max-width:80px">${c.sensitive||''}</td>
-      <td style="font-size:11px;max-width:80px">${c.intermediate||''}</td>
-      <td>${c.blood_culture||''}</td>
-      <td style="font-size:11px">${c.devices||''}</td>
-      <td style="font-size:11px">${c.risk||''}</td>
-      <td>${extra ? `
-        <div class="td-actions">
-          <button class="btn btn-primary btn-sm" onclick="editAdditionalCulture(${extra.caseId},${extra.idx})" style="margin-left:4px">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteAdditionalCulture(${extra.caseId},${extra.idx})">🗑</button>
-        </div>` : `
-        <div class="td-actions">
-          <button class="btn btn-primary btn-sm" onclick="editCase(${c.id})" style="margin-left:4px">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteCase(${c.id})">🗑</button>
-        </div>`}
-      </td>
-    </tr>`;
-  if (_dupFilter === 'all') {
-    tbody.innerHTML = cases.map(c => _row(c, null)).join('');
-  } else if (_dupFilter === 'multi-culture') {
-    tbody.innerHTML = cases.flatMap(c => {
-      const pr = profiles[c.id];
-      const extras = (pr && pr.additionalCultures) || [];
-      return [_row(c, null), ...extras.map((ac, idx) => _row({...c, ...ac}, { caseId: c.id, idx }))];
-    }).join('');
-  } else {
-    tbody.innerHTML = cases.map(c => _row(c, null)).join('');
-  }
+
+  const esc = v => (v == null ? '' : String(v)).replace(/[&<>"]/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+
+  list.innerHTML = shown.map(({ c, extra }) => {
+    const micro = [c.genus, c.species].filter(Boolean).join(' ');
+    const date  = c.culture_date || c.admit_date || '';
+    const tag   = extra ? '<span class="case-tag">🧫 إضافية</span>' : '';
+    const open  = extra
+      ? 'editAdditionalCulture(' + extra.caseId + ',' + extra.idx + ')'
+      : 'openIsoPatient(' + c.id + ')';
+    return '<div class="case-row" onclick="' + open + '" title="افتح ملف الحالة">' +
+        '<div class="cr-l1"><span class="cr-name">' + esc(c.name) + '</span>' + tag + '</div>' +
+        '<div class="cr-l2">' +
+          '<span class="cr-file">#' + esc(c.file_no) + '</span>' +
+          '<span class="cr-date">' + esc(date) + '</span>' +
+          '<span class="cr-dept">' + esc(c.dept) + '</span>' +
+          '<span class="cr-micro cx-extra">' + esc(micro) + '</span>' +
+          '<span class="cr-spec cx-extra">' + esc(c.sample) + '</span>' +
+        '</div>' +
+      '</div>';
+  }).join('');
+
+  _fitCaseLines();
 }
+
+let _caseQuery = '';
+function setCaseQuery(v) { _caseQuery = v || ''; refreshCaseList(); }
+function clearCaseQuery() {
+  _caseQuery = '';
+  const el = document.getElementById('caseSearchInput');
+  if (el) el.value = '';
+  refreshCaseList();
+}
+// على الموبايل: السطر التاني = القسم، ولو فيه مساحة نضيف الميكروب والعينة، وإلا يتشالوا
+function _fitCaseLines() {
+  if (window.innerWidth >= 700) return;
+  document.querySelectorAll('#caseListBody .cr-l2').forEach(l => {
+    const ex = l.querySelectorAll('.cx-extra');
+    if (!ex.length) return;
+    ex.forEach(e => { e.style.display = ''; });
+    // لو القسم + الميكروب + العينة مش داخلين في السطر، نشيل الميكروب والعينة ونسيب الاسم والقسم
+    const parts = [l.querySelector('.cr-dept')].concat(Array.prototype.slice.call(ex)).filter(Boolean);
+    const need = parts.reduce((sum, e) => sum + e.scrollWidth, 0) + 6 * Math.max(0, parts.length - 1);
+    if (need > l.clientWidth + 1) {
+      ex.forEach(e => { e.style.display = 'none'; });
+    }
+  });
+}
+window.addEventListener('resize', () => { try { _fitCaseLines(); } catch (e) {} });
+// رقم الملف: إطار أمبر لما تحذير التكرار يظهر
+(function () {
+  const warn = document.getElementById('fileNoDuplicateWarning');
+  const fld  = document.getElementById('f_file_no');
+  if (!warn || !fld) return;
+  const sync = () => fld.classList.toggle('fnw-amber', getComputedStyle(warn).display !== 'none');
+  new MutationObserver(sync).observe(warn, { attributes: true, attributeFilter: ['style'] });
+  sync();
+})();
 
 function deleteCase(id) {
   if (guardArchiveEdit()) return;
@@ -6951,7 +7102,10 @@ function renderIsoPatient(c) {
     <div class="card" style="${cardStyle}">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <div style="font-weight:700;color:var(--text);font-size:14px">📋 بيانات المريض</div>
-        ${isEditor() && !isTransferredAway ? `<button onclick="editCaseFromProfile(${c.id})" style="background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">✏️ تعديل</button>` : ''}
+        ${isEditor() && !isTransferredAway ? `<div style="display:flex;gap:6px;flex:none">
+          <button onclick="editCaseFromProfile(${c.id})" style="background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">✏️ تعديل</button>
+          <button onclick="deleteCaseFromProfile(${c.id})" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px">🗑 حذف</button>
+        </div>` : ''}
       </div>
       <div class="iso-info-row"><span class="label">الاسم</span><span class="value">${c.name}</span></div>
       <div class="iso-info-row"><span class="label">رقم الملف</span><span class="value">${c.file_no}</span></div>
@@ -8244,6 +8398,18 @@ function editCase(id) {
   }, 100);
 }
 
+// ── حذف حالة من داخل البروفايل: الحذف نفسه بيتأكد، وبعدين نقفل الطبقة ──
+function deleteCaseFromProfile(id) {
+  const before = getCases(currentYear, currentMonth).length;
+  deleteCase(id);
+  const after = getCases(currentYear, currentMonth).length;
+  if (after < before) {
+    const ov = document.getElementById('isoPatientOverlay');
+    if (ov) ov.style.display = 'none';
+    refreshCaseList();
+  }
+}
+
 // ── فتح تعديل حالة من داخل بروفايل العزل (يقفل كل اللايرز أولاً) ──
 function editCaseFromProfile(id) {
   // 1. إغلاق كل طبقات العزل
@@ -8326,23 +8492,43 @@ function _popupStyles() {
   };
 }
 
+// ── هيكل واحد لكل بوباب: هيدر ثابت + ليستة بتسكرول، نفس المقاس في كل الخطوات ──
+function _popupShell(opts) {
+  const s = _popupStyles();
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:' + (opts.z || 500) + ';display:flex;align-items:center;justify-content:center;padding:16px';
+  const back = opts.back
+    ? '<button onclick="' + opts.back + '" style="background:rgba(255,255,255,.15);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:17px;line-height:1;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center">‹</button>'
+    : '';
+  overlay.innerHTML =
+    '<div style="background:' + s.bg + ';border-radius:14px;width:92%;max-width:560px;height:82vh;direction:rtl;font-family:inherit;color:' + s.text + ';overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35)">' +
+      '<div style="background:var(--primary,#0f2a4a);padding:13px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0">' +
+        back +
+        '<div style="flex:1 1 auto;min-width:0">' +
+          '<div style="font-size:14px;font-weight:800;color:#fff;line-height:1.35">' + (opts.title || '') + '</div>' +
+          (opts.sub ? '<div style="font-size:11px;color:rgba(255,255,255,.72);margin-top:2px">' + opts.sub + '</div>' : '') +
+        '</div>' +
+        '<button onclick="this.closest(\'div[style*=fixed]\').remove()" style="background:rgba(255,255,255,.15);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center">✕</button>' +
+      '</div>' +
+      '<div style="flex:1 1 auto;overflow-y:auto;padding:12px 14px 14px">' + (opts.body || '') + '</div>' +
+    '</div>';
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.body.appendChild(overlay);
+  return overlay;
+}
+
 function showDeptsPopup() {
   const cases = window._casesForDepts || [];
   const depts = window._deptsWithCases || [];
   if (!depts.length) return;
   const s = _popupStyles();
-  const lines = depts.map(d => {
-    const n = cases.filter(c=>c.dept===d).length;
-    return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid ${s.border};color:${s.text}"><span>${d}</span><strong style="color:${s.numColor||s.text}">${n} حالة</strong></div>`;
+  const body = depts.map(d => {
+    const n = cases.filter(c => c.dept === d).length;
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid ' + s.border + ';color:' + s.text + ';font-size:12.5px">' +
+      '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + d + '</span>' +
+      '<strong style="flex:none;color:' + (s.numColor || s.text) + '">' + n + ' حالة</strong></div>';
   }).join('');
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:flex;align-items:center;justify-content:center';
-  overlay.innerHTML = `<div style="background:${s.bg};border-radius:14px;padding:22px;width:90%;max-width:400px;direction:rtl;font-family:inherit;max-height:80vh;overflow-y:auto;color:${s.text}">
-    <div style="font-size:15px;font-weight:700;color:${s.titleColor};margin-bottom:14px">🏥 الأقسام بها حالات</div>
-    ${lines}
-    <button onclick="this.closest('div[style*=fixed]').remove()" style="margin-top:14px;width:100%;padding:10px;background:${s.closeBg};color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:13px;cursor:pointer">إغلاق</button>
-  </div>`;
-  document.body.appendChild(overlay);
+  _popupShell({ title: '🏥 الأقسام بها حالات', sub: depts.length + ' قسم – ' + MONTHS[currentMonth] + ' ' + currentYear, body });
 }
 
 // ════════════════════════════════════════════
@@ -8352,51 +8538,48 @@ function showStatDeptPopup(type) {
   const data = window._summaryDeptData;
   if (!data) return;
   const maps = {
-    mdro:    { label: 'إجمالي حالات MDRO',                    map: data.mdroByDept,    color: '#0f2a4a' },
-    kleb:    { label: 'إجمالي حالات الكلبسيلا',               map: data.klebByDept,    color: '#7d4e00' },
-    mdrHAI:  { label: 'حالات MDRO مكتسبة من المستشفى',        map: data.mdrHAIByDept,  color: '#0d4f32' },
-    klebHAI: { label: 'حالات كلبسيلا مكتسبة من المستشفى',     map: data.klebHAIByDept, color: '#6b0f0f' },
+    mdro:    { label: 'إجمالي حالات MDRO',                map: data.mdroByDept,    color: '#0f2a4a' },
+    kleb:    { label: 'إجمالي حالات الكلبسيلا',           map: data.klebByDept,    color: '#7d4e00' },
+    mdrHAI:  { label: 'حالات MDRO مكتسبة من المستشفى',    map: data.mdrHAIByDept,  color: '#0d4f32' },
+    klebHAI: { label: 'حالات كلبسيلا مكتسبة من المستشفى', map: data.klebHAIByDept, color: '#6b0f0f' },
   };
   const { label, map, color } = maps[type];
   const entries = Object.entries(map).sort((a,b) => b[1]-a[1]);
-  const total = entries.reduce((s,[,n]) => s+n, 0);
+  const total = entries.reduce((sum,[,n]) => sum+n, 0);
   const s = _popupStyles();
+  const sub = MONTHS[currentMonth] + ' ' + currentYear + (entries.length ? ' – الإجمالي: ' + total + ' حالة' : '');
+
   if (entries.length === 0) {
-    const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:flex;align-items:center;justify-content:center';
-    ov.innerHTML = `<div style="background:${s.bg};border-radius:14px;padding:22px;width:88%;max-width:380px;direction:rtl;font-family:inherit;text-align:center;color:${s.text}">
-      <div style="font-size:15px;font-weight:700;color:${s.titleColor};margin-bottom:12px">${label}</div>
-      <div style="color:${s.text2};font-size:13px">لا توجد حالات مسجلة لهذا الشهر</div>
-      <button onclick="this.closest('div[style*=fixed]').remove()" style="margin-top:16px;padding:10px 24px;background:${s.closeBg};color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:13px;cursor:pointer">إغلاق</button>
-    </div>`;
-    document.body.appendChild(ov);
+    _popupShell({
+      title: label,
+      sub,
+      body: '<div style="text-align:center;padding:28px 10px;color:' + s.text2 + ';font-size:13px">لا توجد حالات مسجلة لهذا الشهر</div>'
+    });
     return;
   }
+
+  const head = '<div style="display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:2px solid ' + s.border2 + ';margin-bottom:2px">' +
+    '<div style="flex:1;font-size:10.5px;font-weight:700;color:' + s.text2 + '">القسم</div>' +
+    '<div style="font-size:10.5px;font-weight:700;color:' + s.text2 + ';min-width:30px;text-align:center">عدد</div>' +
+    '<div style="font-size:10.5px;font-weight:700;color:' + s.text2 + ';width:42px;text-align:center">%</div>' +
+    '<div style="width:11px"></div></div>';
+
   const rows = entries.map(([dept, n]) => {
     const pct = total > 0 ? (n/total*100).toFixed(1) : 0;
-    return `<div onclick="openDeptDrillDown('${type}','${dept.replace(/'/g,"\\'")}');this.closest('div[style*=fixed]').remove()" style="display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid ${s.border};color:${s.text};cursor:pointer;border-radius:6px;transition:background .15s" onmouseover="this.style.background='${s.border}'" onmouseout="this.style.background='transparent'">
-      <div style="flex:1;font-size:12.5px">${dept}</div>
-      <div style="font-weight:700;font-size:13px;color:${s.numColor||color};min-width:30px;text-align:center">${n}</div>
-      <div style="font-size:11px;color:${s.pctColor||s.text2};width:42px;text-align:center">${pct}%</div>
-      <div style="font-size:11px;color:${s.text2}">›</div>
-    </div>`;
+    return '<div onclick="openDeptDrillDown(\'' + type + '\',\'' + String(dept).replace(/'/g, "\\'") + '\');this.closest(\'div[style*=fixed]\').remove()" ' +
+      'style="display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid ' + s.border + ';color:' + s.text + ';cursor:pointer;border-radius:6px" ' +
+      'onmouseover="this.style.background=\'' + s.border + '\'" onmouseout="this.style.background=\'transparent\'">' +
+      '<div style="flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis">' + dept + '</div>' +
+      '<div style="font-weight:700;font-size:13px;color:' + (s.numColor || color) + ';min-width:30px;text-align:center">' + n + '</div>' +
+      '<div style="font-size:11px;color:' + (s.pctColor || s.text2) + ';width:42px;text-align:center">' + pct + '%</div>' +
+      '<div style="font-size:11px;color:' + s.text2 + '">›</div></div>';
   }).join('');
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:flex;align-items:center;justify-content:center';
-  overlay.innerHTML = `<div style="background:${s.bg};border-radius:14px;padding:22px;width:90%;max-width:420px;direction:rtl;font-family:inherit;max-height:82vh;overflow-y:auto;color:${s.text}">
-    <div style="font-size:15px;font-weight:700;color:${s.titleColor};margin-bottom:4px">${label}</div>
-    <div style="font-size:12px;color:${s.text2};margin-bottom:4px">${MONTHS[currentMonth]} ${currentYear} – الإجمالي: ${total} حالة</div>
-    <div style="font-size:11px;color:${s.text2};margin-bottom:12px;font-style:italic">اضغط على القسم لعرض تفاصيل الحالات</div>
-    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:2px solid ${s.border2};margin-bottom:4px">
-      <div style="flex:1;font-size:11px;font-weight:700;color:${s.text2}">القسم</div>
-      <div style="font-size:11px;font-weight:700;color:${s.text2};min-width:30px;text-align:center">عدد</div>
-      <div style="font-size:11px;font-weight:700;color:${s.text2};width:42px;text-align:center">%</div>
-      <div style="width:11px"></div>
-    </div>
-    ${rows}
-    <button onclick="this.closest('div[style*=fixed]').remove()" style="margin-top:14px;width:100%;padding:10px;background:${s.closeBg};color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:13px;cursor:pointer">إغلاق</button>
-  </div>`;
-  document.body.appendChild(overlay);
+
+  _popupShell({
+    title: label,
+    sub,
+    body: '<div style="font-size:10.5px;color:' + s.text2 + ';margin-bottom:6px;font-style:italic">اضغط على القسم لعرض تفاصيل الحالات</div>' + head + rows
+  });
 }
 
 function showResistancePopup(resistType) {
@@ -8462,17 +8645,17 @@ function openDeptDrillDown(type, dept) {
     if (type === 'klebHAI') return c._isHAI && c.genus === 'Klebsiella';
     return false;
   });
-  const title = `${typeLabels[type]} داخل ${dept} – ${MONTHS[currentMonth]} ${currentYear}`;
+  const title = typeLabels[type] + ' داخل ' + dept;
   const s = _popupStyles();
   const rows = filtered.length === 0
-    ? `<div style="text-align:center;padding:20px;color:${s.text2};font-size:13px">لا توجد حالات</div>`
+    ? '<div style="text-align:center;padding:24px;color:' + s.text2 + ';font-size:13px">لا توجد حالات</div>'
     : filtered.map((c,i) => `
-      <div style="background:${s.bg};border:1px solid ${s.border2};border-radius:10px;padding:12px 14px;margin-bottom:10px;direction:rtl">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span style="font-weight:700;font-size:13px;color:${s.titleColor}">${i+1}. ${c.name||'—'}</span>
-          <span style="font-size:11px;color:${s.text2};background:${s.border};padding:2px 8px;border-radius:10px">ملف: ${c.file_no||'—'}</span>
+      <div style="background:${s.bg};border:1px solid ${s.border2};border-radius:10px;padding:11px 12px;margin-bottom:9px;direction:rtl">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px">
+          <span style="font-weight:700;font-size:12.5px;color:${s.titleColor};min-width:0;overflow:hidden;text-overflow:ellipsis">${i+1}. ${c.name||'—'}</span>
+          <span style="flex:none;font-size:10.5px;color:${s.text2};background:${s.border};padding:2px 8px;border-radius:10px">ملف: ${c.file_no||'—'}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;font-size:11.5px">
           <div><span style="color:${s.text2}">السن: </span><span style="color:${s.text}">${c.age||'—'}</span></div>
           <div><span style="color:${s.text2}">تاريخ الدخول: </span><span style="color:${s.text}">${c.admit_date||'—'}</span></div>
           <div><span style="color:${s.text2}">تاريخ المزرعة: </span><span style="color:${s.text}">${c.culture_date||'—'}</span></div>
@@ -8481,20 +8664,13 @@ function openDeptDrillDown(type, dept) {
         </div>
       </div>`).join('');
 
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:600;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px 0';
-  overlay.innerHTML = `<div style="background:${s.bg};border-radius:14px;width:94%;max-width:480px;direction:rtl;font-family:inherit;color:${s.text};overflow:hidden;margin:auto">
-    <div style="background:var(--primary,#0f2a4a);padding:16px 18px;display:flex;align-items:center;gap:10px">
-      <button onclick="this.closest('div[style*=fixed]').remove()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;width:28px;height:28px;border-radius:50%;font-size:15px;cursor:pointer;flex-shrink:0">‹</button>
-      <div style="font-size:13px;font-weight:700;color:#fff;line-height:1.4">${title}</div>
-    </div>
-    <div style="padding:14px;max-height:75vh;overflow-y:auto">
-      <div style="font-size:12px;color:${s.text2};margin-bottom:12px">إجمالي: ${filtered.length} حالة</div>
-      ${rows}
-    </div>
-  </div>`;
-  overlay.onclick = e => { if(e.target===overlay) overlay.remove(); };
-  document.body.appendChild(overlay);
+  _popupShell({
+    z: 600,
+    title,
+    sub: MONTHS[currentMonth] + ' ' + currentYear + ' – ' + filtered.length + ' حالة',
+    back: "this.closest('div[style*=fixed]').remove();showStatDeptPopup('" + type + "')",
+    body: rows
+  });
 }
 
 // ════════════════════════════════════════════
@@ -12379,12 +12555,15 @@ function openAbxPicker(target) {
   document.getElementById('abxPickerTitle').textContent = ABX_LABELS[target] || 'اختر المضادات';
   renderAbxGrid();
   document.getElementById('abxPickerOverlay').classList.add('open');
+  _abxLayoutGrid();
 }
 
 function renderAbxGrid() {
   const grid = document.getElementById('abxPickerGrid');
   grid.innerHTML = '';
-  ABX_LIST.forEach(abx => {
+  // أبجدي، والشبكة متساوية — مفيش اسم بيتقطع
+  const sorted = ABX_LIST.slice().sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  sorted.forEach(abx => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'abx-btn' + (_abxSelected.has(abx) ? ' selected' : '');
@@ -12397,6 +12576,38 @@ function renderAbxGrid() {
     grid.appendChild(btn);
   });
 }
+
+// تخطيط شبكة المضادات: اسم طويل ياخد الصف كله، وآخر عنصر يكمّل صفه — مفيش قطع ولا فراغ
+function _abxLayoutGrid() {
+  const grid = document.getElementById('abxPickerGrid');
+  if (!grid) return;
+  const btns = Array.prototype.slice.call(grid.querySelectorAll('.abx-btn'));
+  if (!btns.length) return;
+  btns.forEach(b => { b.style.gridColumn = ''; });
+
+  // ١) أي اسم مش داخل في سطر واحد جوه عموده → ياخد الصف بالكامل
+  btns.forEach(b => { if (b.scrollHeight > b.clientHeight + 1) b.style.gridColumn = '1 / -1'; });
+
+  // ٢) عدد الأعمدة من أول صف (أول عناصر مش ممتدة)
+  const lefts = [];
+  for (const b of btns) {
+    if (b.style.gridColumn) break;
+    const l = Math.round(b.getBoundingClientRect().left);
+    if (lefts.indexOf(l) < 0) lefts.push(l);
+  }
+  const cols = lefts.length;
+  if (cols < 2) return;
+
+  // ٣) آخر عنصر: لو صفه ناقص، يمد نفسه على الباقي
+  const last = btns[btns.length - 1];
+  if (last.style.gridColumn) return;
+  const lastTop = Math.round(last.getBoundingClientRect().top);
+  const inRow = btns.filter(b => !b.style.gridColumn && Math.round(b.getBoundingClientRect().top) === lastTop).length;
+  if (inRow > 0 && inRow < cols) last.style.gridColumn = 'span ' + (cols - inRow + 1);
+}
+window.addEventListener('resize', () => {
+  try { if (document.getElementById('abxPickerOverlay').classList.contains('open')) _abxLayoutGrid(); } catch (e) {}
+});
 
 function confirmAbxPicker() {
   const val = [..._abxSelected].join(' - ');
