@@ -6015,7 +6015,7 @@ function _cselEnhance(sel) {
 }
 
 function _cselEnhanceAll() {
-  document.querySelectorAll('#tab-entry select').forEach(_cselEnhance);
+  document.querySelectorAll('.case-form-scope select').forEach(_cselEnhance);
 }
 
 function _cselClose() {
@@ -6123,7 +6123,7 @@ setTimeout(_cselEnhanceAll, 600);
 setInterval(() => {
   try {
     const t = document.getElementById('tab-entry');
-    if (t && t.classList.contains('active')) document.querySelectorAll('#tab-entry select').forEach(_cselSync);
+    document.querySelectorAll('.case-form-scope select').forEach(_cselSync);
   } catch (e) {}
 }, 500);
 
@@ -8880,7 +8880,7 @@ function _fillCaseForm(c) {
     const saveBtn = document.querySelector('.btn.btn-success[onclick="saveCase()"]');
     if (saveBtn) saveBtn.textContent = '💾 حفظ التعديل';
     // لافتات القوائم المنسدلة الخاصة بتتزامن مع القيم الجديدة
-    try { document.querySelectorAll('#tab-entry select').forEach(_cselSync); } catch (e) {}
+    try { document.querySelectorAll('.case-form-scope select').forEach(_cselSync); } catch (e) {}
   }
 }
 
