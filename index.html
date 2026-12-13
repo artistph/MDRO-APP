@@ -6085,10 +6085,10 @@ function refreshCaseList() {
       ? 'editAdditionalCulture(' + extra.caseId + ',' + extra.idx + ')'
       : 'openCaseProfile(' + c.id + ')';
     return '<div class="case-row" onclick="' + open + '" title="افتح ملف الحالة">' +
+        '<span class="cr-file">#' + esc(c.file_no) + '</span>' +
         '<div class="cr-l1"><span class="cr-name">' + esc(c.name) + '</span>' + tag + '</div>' +
         '<div class="cr-l2">' +
           stChip +
-          '<span class="cr-file">#' + esc(c.file_no) + '</span>' +
           '<span class="cr-date">' + esc(date) + '</span>' +
           '<span class="cr-dept">' + esc(c.dept) + '</span>' +
           '<span class="cr-micro cx-extra">' + esc(micro) + '</span>' +
