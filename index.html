@@ -3711,6 +3711,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
   /* أي طبقة مفتوحة: الصفحة اللي تحتها متتحركش، والعجلة تخص الطبقة بس */
   body.mc-open, body.layer-open { overflow: hidden; }
+  html:has(body.mc-open), html:has(body.layer-open) { overflow: hidden; overscroll-behavior: none; }
   .mc-ov, .mc-body { overscroll-behavior: contain; }
 
   /* شريط تثبيت التطبيق بيتنحى لما أي طبقة أو شيت يفتح */
