@@ -4786,6 +4786,8 @@ main:has(#tab-report.active) { max-width: 1400px; }
 #tab-report .abx-chip { font-size:10.5px; font-weight:600; color: var(--text); background: var(--card);
   border:1px solid var(--border); border-radius:999px; padding:2px 8px; white-space:nowrap; }
 #tab-report .reg2-cards { display:none; }
+#tab-report .sheet-top > div:first-child { flex:1 1 auto; min-width:0; }
+#tab-report .reg2-card .sheet-id, #tab-report .reg2-card .sheet-meta { overflow-wrap:anywhere; white-space:normal; }
 #tab-report .reg2-card { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; overflow:hidden; background: var(--card); }
 #tab-report .reg2-card.open .sheet-body { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
 #tab-report .reg2-card .det-list { grid-column:1 / -1; }
@@ -9763,6 +9765,18 @@ function _repEsc(v) {
 function _repAbxList(s) {
   return String(s || '').split(' - ').map(function (x) { return x.trim(); }).filter(Boolean);
 }
+var REP_FORMS = {
+  col: ['عمود واحد', 'عمودان', 'أعمدة', 'عمودًا'],
+  row: ['صف واحد', 'صفّان', 'صفوف', 'صفًّا'],
+  iso: ['عزلة واحدة', 'عزلتان', 'عزلات', 'عزلة'],
+  cas: ['حالة واحدة', 'حالتان', 'حالات', 'حالة']
+};
+function _repArCount(n, forms) {
+  if (n === 1) return forms[0];
+  if (n === 2) return forms[1];
+  if (n >= 3 && n <= 10) return n + ' ' + forms[2];
+  return n + ' ' + forms[3];
+}
 function _repDays(a, b) {
   try { return daysBetween(a, b); } catch (e) { return null; }
 }
@@ -9929,7 +9943,7 @@ function _repSheetCard(cfg) {
     '<div class="paper-head">' +
       '<span class="badge-att">' + _repEsc(cfg.badge) + '</span>' +
       '<div><div class="paper-title">' + _repEsc(data.title || '') + '</div>' +
-      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + cols.length + ' عمودًا، ' + rows.length + ' صفًّا كما في الملف المصدَّر</div></div>' +
+      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + _repArCount(cols.length, REP_FORMS.col) + '، ' + _repArCount(rows.length, REP_FORMS.row) + ' كما في الملف المصدَّر</div></div>' +
       '<div class="paper-tools">' +
         '<button class="tool-btn pri" onclick="repExport(\'' + cfg.key + '\',\'pdf\')">طباعة</button>' +
         '<button class="tool-btn opt" onclick="repExport(\'' + cfg.key + '\',\'excel\')">تصدير Excel</button>' +
@@ -10042,9 +10056,12 @@ function _repRegisterCard(cfg, data) {
       });
       return '<div class="reg2-card">' +
         '<div class="sheet-top" onclick="this.parentNode.classList.toggle(\'open\')">' +
-          '<div><div class="sheet-id">حالة ' + (i + 1) + ' · ' + _repEsc(r[m.dept] || '') + '</div>' +
-          '<div class="sheet-meta">' + _repEsc(org) + ' · ' + _repEsc(r[m.res] || '') + ' · ' + _repEsc(r[m.sample] || '') +
-            ' · HAI: ' + hai + '</div></div>' +
+          '<div>' +
+            '<div class="sheet-id">' + _repEsc(r[m.name] || '') + ' · حالة ' + (i + 1) + '</div>' +
+            '<div class="sheet-meta">ملف ' + _repEsc(r[m.file] || '—') + ' · ' + _repEsc(r[m.dept] || '') + '</div>' +
+            '<div class="sheet-meta">' + _repEsc(org) + ' · ' + _repEsc(r[m.res] || '') + ' · ' + _repEsc(r[m.sample] || '') +
+              ' · HAI: ' + hai + '</div>' +
+          '</div>' +
           '<span class="sheet-caret">كل البيانات</span>' +
         '</div>' +
         '<div class="sheet-body">' + kv + lists + '</div>' +
@@ -10056,8 +10073,8 @@ function _repRegisterCard(cfg, data) {
     '<div class="paper-head">' +
       '<span class="badge-att">' + _repEsc(cfg.badge) + '</span>' +
       '<div><div class="paper-title">' + _repEsc(data.title || '') + '</div>' +
-      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + cols.length + ' عمودًا، ' + rows.length +
-        ' صفًّا — اضغط الصف لفتح كل الحقول. الطباعة والتصدير يحملان الشيت كاملًا كما هو.</div></div>' +
+      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + _repArCount(cols.length, REP_FORMS.col) + '، ' + _repArCount(rows.length, REP_FORMS.row) +
+        ' — اضغط الصف لفتح كل الحقول. الطباعة والتصدير يحملان الشيت كاملًا كما هو.</div></div>' +
       '<div class="paper-tools">' +
         '<button class="tool-btn pri" onclick="repExport(\'' + cfg.key + '\',\'pdf\')">طباعة</button>' +
         '<button class="tool-btn opt" onclick="repExport(\'' + cfg.key + '\',\'excel\')">تصدير Excel</button>' +
@@ -10147,7 +10164,7 @@ function renderReports() {
         '<div class="abx-read"><h4>قراءة الأرقام</h4><ul>' +
           '<li>أعلى نسبة مسجَّلة: <b>' + _repEsc(cur.drugs[0].d) + ' (' + cur.drugs[0].pct + '%)</b>، وأقلها: <b>' +
             _repEsc(cur.drugs[cur.drugs.length - 1].d) + ' (' + cur.drugs[cur.drugs.length - 1].pct + '%)</b> — والرقم يصف ما جرى تسجيله فقط، وليس توصية علاجية.</li>' +
-          '<li>الرقم مبني على <b>' + cur.n + ' عزلة</b> من ' + _repEsc(cur.org) + '، والمضادات التي لم تبلغ ' + REP_MIN_N + ' عينة لا تظهر.</li>' +
+          '<li>الرقم مبني على <b>' + _repArCount(cur.n, REP_FORMS.iso) + '</b> من ' + _repEsc(cur.org) + '، والمضادات التي لم تبلغ ' + REP_MIN_N + ' عينة لا تظهر.</li>' +
           '<li>لا يفرّق التطبيق بين «لم يُجرَ» و«لم يُسجَّل»، فالمقام هو العينات المسجَّلة فقط.</li>' +
         '</ul></div></div>';
     }
@@ -10207,7 +10224,7 @@ function renderReports() {
         '<div class="rdy-n">' + miss.noSpecies.length + '</div>' + chip(miss.noSpecies.length, 'warn') + '</div>' +
       '<div class="rdy-row"><div class="rdy-lbl">حالات تاريخ نتيجتها خارج الشهر<small>غير داخلة في عدّ الشهر</small></div>' +
         '<div class="rdy-n">' + miss.outMonth.length + '</div>' + chip(miss.outMonth.length, 'warn') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات مكتملة البيانات<small>جاهزة للتصدير كما هي — من ' + miss.total + ' حالة</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات مكتملة البيانات<small>جاهزة للتصدير كما هي — من ' + _repArCount(miss.total, REP_FORMS.cas) + '</small></div>' +
         '<div class="rdy-n">' + miss.complete + '</div><span class="chip ok">مكتمل</span></div>' +
     '</div>' +
     '<div class="rdy-foot">المعدلات المرتبطة بأجهزة (CLABSI / CAUTI / VAP) غير موجودة في التقرير لأن التطبيق لا يسجّل أيام الأجهزة — ولن نضع خانة فارغة.</div>' +
