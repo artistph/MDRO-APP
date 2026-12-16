@@ -4653,70 +4653,157 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 </div>
 
 <!-- ═══════════════ REPORT ═══════════════ -->
+<style>
+/* ══════════ REPORTS TAB — layer 2 (analysis) above layer 1 (official pack) ══════════ */
+#tab-report .rep-head { margin: 2px 0 14px; }
+#tab-report .rep-kicker { font-size:11px; font-weight:800; letter-spacing:.14em; color: var(--accent); }
+#tab-report .rep-kicker.gold { color:#9a7420; }
+[data-dark="1"] #tab-report .rep-kicker.gold { color: var(--accent2); }
+#tab-report .rep-head h2 { font-size:20px; font-weight:800; color: var(--text); margin:4px 0 4px; letter-spacing:-.2px; }
+#tab-report .rep-head p { font-size:12.5px; color: var(--text2); margin:0; line-height:1.6; }
+#tab-report .rep-note { font-size:11.5px; color: var(--text2); line-height:1.55; margin:-4px 0 10px; }
+#tab-report .rep-grid { display:grid; gap:12px; }
+@media (min-width: 900px) { #tab-report .rep-grid.two { grid-template-columns: 1fr 1fr; } }
+
+#tab-report table.abx { width:100%; border-collapse:collapse; font-size:12.5px; }
+#tab-report table.abx th { background: var(--th-bg); color: var(--th-color); font-size:11.5px; font-weight:700; padding:7px 8px; text-align:right; }
+#tab-report table.abx td { padding:6px 8px; border-bottom:1px solid var(--border); color: var(--text); }
+#tab-report table.abx tr:nth-child(even) td { background: var(--row-even); }
+#tab-report .abx-cell { display:flex; align-items:center; gap:8px; }
+#tab-report .abx-bar { flex:1; height:8px; border-radius:6px; background: rgba(122,152,182,.22); overflow:hidden; min-width:54px; }
+#tab-report .abx-bar i { display:block; height:100%; border-radius:6px; background: var(--accent); }
+#tab-report .abx-pct { font-weight:800; font-variant-numeric: tabular-nums; min-width:38px; text-align:left; }
+#tab-report .abx-n { color: var(--text2); font-size:11.5px; font-variant-numeric: tabular-nums; text-align:center; }
+#tab-report .abx-org { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+#tab-report .abx-org button { font-family:inherit; font-size:12px; font-weight:700; padding:6px 12px; border-radius:999px; border:1.5px solid var(--border); background:transparent; color: var(--text2); }
+#tab-report .abx-org button.on { background: var(--accent); border-color: var(--accent); color:#fff; }
+#tab-report .abx-flex { display:grid; gap:14px; }
+@media (min-width: 900px) { #tab-report .abx-flex { grid-template-columns: 1.55fr 1fr; align-items:start; } }
+#tab-report .abx-read { background: var(--row-extra); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+#tab-report .abx-read h4 { margin:0 0 8px; font-size:12px; font-weight:800; color: var(--text); }
+#tab-report .abx-read ul { margin:0; padding-inline-start:16px; }
+#tab-report .abx-read li { font-size:12px; color: var(--text); line-height:1.7; margin-bottom:6px; }
+#tab-report .abx-read li b { color: var(--accent); }
+[data-dark="1"] #tab-report .abx-read li b { color: var(--teal); }
+#tab-report .abx-caveat { margin-top:12px; font-size:11px; line-height:1.65; color: var(--text2); border-top:1px dashed var(--border); padding-top:9px; }
+#tab-report .abx-empty { font-size:12.5px; color: var(--text2); padding:14px 2px; }
+
+#tab-report table.rep-t { width:100%; border-collapse:collapse; font-size:12.5px; }
+#tab-report table.rep-t th { background: var(--th-bg); color: var(--th-color); font-size:11.5px; font-weight:700; padding:7px 8px; text-align:right; white-space:nowrap; }
+#tab-report table.rep-t td { padding:6px 8px; border-bottom:1px solid var(--border); color: var(--text); }
+#tab-report table.rep-t tr:nth-child(even) td { background: var(--row-even); }
+#tab-report table.rep-t tr.tot td { font-weight:800; background: var(--row-extra); }
+#tab-report .num { font-variant-numeric: tabular-nums; text-align:center; }
+#tab-report .chip { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; }
+#tab-report .chip.bad { background:#fdecea; color:#a3271b; }
+#tab-report .chip.warn { background:#fff4e5; color:#8a5000; }
+#tab-report .chip.ok { background:#e6f6ee; color:#146b45; }
+[data-dark="1"] #tab-report .chip.bad { background:#3a1a17; color:#f0a79e; }
+[data-dark="1"] #tab-report .chip.warn { background:#3a2a10; color:#f0c078; }
+[data-dark="1"] #tab-report .chip.ok { background:#102c20; color:#7fd3aa; }
+
+#tab-report .rdy-row { display:flex; align-items:center; gap:10px; padding:9px 2px; border-bottom:1px solid var(--border); }
+#tab-report .rdy-row:last-child { border-bottom:0; }
+#tab-report .rdy-lbl { flex:1; font-size:12.5px; color: var(--text); }
+#tab-report .rdy-lbl small { display:block; color: var(--text2); font-size:11px; margin-top:2px; }
+#tab-report .rdy-n { font-weight:800; font-variant-numeric: tabular-nums; min-width:26px; text-align:center; color: var(--text); }
+#tab-report .rdy-foot { margin-top:10px; font-size:11.5px; color: var(--text2); line-height:1.6; border-top:1px dashed var(--border); padding-top:9px; }
+
+#tab-report .pack { display:grid; gap:14px; }
+#tab-report .paper { background: var(--card); border:1px solid var(--border); border-top:3px solid var(--accent2); border-radius: var(--radius); box-shadow: var(--shadow); overflow:hidden; }
+#tab-report .paper-head { display:flex; align-items:center; gap:10px; padding:12px 14px 10px; border-bottom:1px solid var(--border); }
+#tab-report .badge-att { font-size:11px; font-weight:800; color:#1a2535; background: var(--accent2); padding:4px 9px; border-radius:6px; white-space:nowrap; }
+#tab-report .paper-title { font-size:14px; font-weight:800; color: var(--text); line-height:1.35; }
+#tab-report .paper-sub { font-size:11px; color: var(--text2); margin-top:2px; }
+#tab-report .paper-tools { margin-inline-start:auto; display:flex; gap:6px; }
+#tab-report .tool-btn { font-family:inherit; font-size:11.5px; font-weight:700; padding:6px 10px; border-radius:8px; border:1.5px solid var(--border); background:transparent; color: var(--text); white-space:nowrap; cursor:pointer; }
+#tab-report .tool-btn.pri { background: var(--accent); border-color: var(--accent); color:#fff; }
+#tab-report .paper-body { padding: 10px 14px 14px; }
+#tab-report .paper-mark { font-size:10.5px; color: var(--text2); text-align:center; padding:6px 0 0; }
+#tab-report .paper-empty { font-size:12px; color: var(--text2); padding:10px 0; }
+
+#tab-report table.sheet { width:100%; border-collapse:collapse; font-size:10px; table-layout:fixed; }
+#tab-report table.sheet th { background: var(--th-bg); color: var(--th-color); font-size:9.5px; font-weight:700; padding:5px 4px; text-align:right; line-height:1.25; white-space:normal; overflow-wrap:break-word; }
+#tab-report table.sheet td { padding:5px 4px; border-bottom:1px solid var(--border); color: var(--text); white-space:normal; overflow-wrap:break-word; line-height:1.35; }
+#tab-report table.sheet tr:nth-child(even) td { background: var(--row-even); }
+#tab-report table.sheet.wide { font-size:9.5px; }
+#tab-report table.sheet.wide th { font-size:8.5px; padding:4px 2px; }
+#tab-report table.sheet.wide td { padding:3px 2px; text-align:center; }
+
+#tab-report .sheet-cards { display:none; }
+#tab-report .sheet-card { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; overflow:hidden; background: var(--card); }
+#tab-report .sheet-top { display:flex; align-items:center; gap:8px; padding:10px 12px; cursor:pointer; }
+#tab-report .sheet-id { font-size:12.5px; font-weight:800; color: var(--text); }
+#tab-report .sheet-meta { font-size:11px; color: var(--text2); margin-top:2px; }
+#tab-report .sheet-caret { margin-inline-start:auto; font-size:11px; color: var(--text2); white-space:nowrap; }
+#tab-report .sheet-body { display:none; padding:0 12px 12px; }
+#tab-report .sheet-card.open .sheet-body { display:grid; grid-template-columns: 1fr 1fr; gap:6px 10px; }
+#tab-report .sheet-kv { font-size:11px; }
+#tab-report .sheet-kv b { display:block; color: var(--text2); font-weight:700; font-size:10px; margin-bottom:1px; }
+#tab-report .sheet-kv span { color: var(--text); }
+
+@media (max-width: 760px) {
+  #tab-report table.sheet { display:none; }
+  #tab-report .sheet-cards { display:block; }
+  #tab-report .paper-tools .tool-btn.opt { display:none; }
+  #tab-report .rep-head h2 { font-size:18px; }
+  #tab-report table.rep-t { font-size:11.5px; }
+  #tab-report table.rep-t th, #tab-report table.rep-t td { padding:6px 4px; }
+  #tab-report table.rep-t th:first-child, #tab-report table.rep-t td:first-child { width:42%; }
+}
+#tab-report .rep-t-cards { display:none; }
+#tab-report .rt-card { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; background: var(--card); padding:10px 12px; }
+#tab-report .rt-title { font-size:12.5px; font-weight:800; color: var(--text); margin-bottom:6px; }
+#tab-report .rt-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; }
+#tab-report .rt-kv { display:flex; align-items:baseline; justify-content:space-between; gap:6px; font-size:11px; }
+#tab-report .rt-kv b { color: var(--text2); font-weight:600; font-size:10.5px; }
+#tab-report .rt-kv span { color: var(--text); font-weight:700; }
+
+/* the reports screen needs the width a 20+ column register asks for */
+main:has(#tab-report.active) { max-width: 1400px; }
+@media (max-width: 760px) { main:has(#tab-report.active) { max-width: none; } }
+
+/* ── سجل الحالات: صف مختصر يُفتح إلى لوحة كاملة ── */
+#tab-report table.reg2 { width:100%; border-collapse:collapse; table-layout:fixed; font-size:11.5px; }
+#tab-report table.reg2 th { background: var(--th-bg); color: var(--th-color); font-size:10.5px; font-weight:700;
+  padding:6px 5px; text-align:right; white-space:nowrap; }
+#tab-report table.reg2 td { padding:6px 5px; border-bottom:1px solid var(--border); color: var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.4; }
+#tab-report tr.reg2-row { cursor:pointer; }
+#tab-report tr.reg2-row.open td { background: var(--row-extra); font-weight:700; }
+#tab-report tr.reg2-row:hover td { background: var(--row-even); }
+#tab-report .reg2-caret { color: var(--text2); text-align:center; }
+#tab-report tr.reg2-row.open .reg2-caret { color: var(--accent); }
+#tab-report tr.reg2-det { display:none; }
+#tab-report tr.reg2-det.open { display:table-row; }
+#tab-report tr.reg2-det > td { padding:0 0 10px; border-bottom:1px solid var(--border); }
+#tab-report .det-wrap { background: var(--row-extra); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-top:2px; }
+#tab-report .det-cols { display:grid; grid-template-columns:repeat(4,1fr); gap:7px 16px; }
+#tab-report .det-lists { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:12px;
+  border-top:1px dashed var(--border); padding-top:10px; }
+#tab-report .det-h { font-size:11px; font-weight:800; color: var(--text2); margin-bottom:5px; }
+#tab-report .abx-chips { display:flex; flex-wrap:wrap; gap:4px; }
+#tab-report .abx-chip { font-size:10.5px; font-weight:600; color: var(--text); background: var(--card);
+  border:1px solid var(--border); border-radius:999px; padding:2px 8px; white-space:nowrap; }
+#tab-report .reg2-cards { display:none; }
+#tab-report .reg2-card { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; overflow:hidden; background: var(--card); }
+#tab-report .reg2-card.open .sheet-body { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+#tab-report .reg2-card .det-list { grid-column:1 / -1; }
+#tab-report table.reg2 td.reg2-txt { white-space:normal; overflow:visible; text-overflow:clip; }
+@media (max-width: 760px) {
+  #tab-report .reg2-wrap { display:none; }
+  #tab-report .paper-head { flex-wrap:wrap; align-items:flex-start; }
+  #tab-report .paper-title { font-size:13px; }
+  #tab-report .paper-tools { margin-inline-start:0; width:100%; margin-top:8px; }
+  #tab-report .reg2-cards { display:block; }
+  #tab-report .det-cols { grid-template-columns:1fr 1fr; }
+  #tab-report .det-lists { grid-template-columns:1fr; }
+}
+
+</style>
+
 <div id="tab-report" class="tab-content">
-  <div class="card">
-    <div class="card-title"><span class="icon">📊</span> تقرير مرفق (7) – معدل حدوث الميكروبات المقاومة</div>
-
-    <div class="export-bar">
-      <button class="btn btn-primary export-btn" onclick="openExportModal()">⬇️ تحميل الملفات</button>
-    </div>
-
-    <div class="results-grid" id="reportStats"></div>
-    <div class="tbl-wrap" id="reportTableWrap">
-      <table class="report-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>القسم</th>
-            <th>عينات MDRO</th>
-            <th>عينات كليبسيلا</th>
-            <th>أيام الإقامة</th>
-            <th>معدل MDRO/1000</th>
-            <th>معدل كليبسيلا/1000</th>
-          </tr>
-        </thead>
-        <tbody id="reportBody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title"><span class="icon">📋</span> تقرير الحالات المسجلة</div>
-    <div class="tbl-wrap">
-      <table class="report-table" id="fullCasesTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>اسم المريض</th>
-            <th>الملف</th>
-            <th>السن</th>
-            <th>الجنس</th>
-            <th>التشخيص</th>
-            <th>القسم</th>
-            <th>تاريخ الدخول</th>
-            <th>تاريخ المزرعة</th>
-            <th>تاريخ النتيجة</th>
-            <th>Genus</th>
-            <th>Species</th>
-            <th>نمط المقاومة</th>
-            <th>نوع العينة</th>
-            <th>Resistant</th>
-            <th>Sensitive</th>
-            <th>Intermediate</th>
-            <th>مزرعة دم؟</th>
-            <th>أجهزة اختراقية</th>
-            <th>عوامل الخطورة</th>
-          </tr>
-        </thead>
-        <tbody id="fullCasesBody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title"><span class="icon">🦠</span> توزيع نمط المقاومة (الشهر الحالي)</div>
-    <div class="results-grid" id="resistanceStats"></div>
-  </div>
+  <div id="repRoot"></div>
 </div>
 
 <div id="tab-incomplete" class="tab-content">
@@ -9656,74 +9743,487 @@ function calcReport(year, month) {
   return results;
 }
 
-function refreshReport() {
-  const data = calcReport(currentYear, currentMonth);
-  const expanded = getExpandedCases(currentYear, currentMonth);
-  const cases = expanded.filter(c => c._isHAI);
+/* ══ تقرير الشهر ══ */
+/* ══════════════════════════════════════════════════════════════
+   تقرير الشهر — طبقتان: تحليل داخلي فوق، وملفات الهيئة تحت
+   ══════════════════════════════════════════════════════════════ */
+var REP_MIN_N = 30;                       // لا تُعرض نسبة لعزلة أقل من ٣٠
+var REP_SHEETS = [
+  { key: 'mdr7',           badge: 'مرفق (7)' },
+  { key: 'mdr_sheet',      badge: 'سجل الحالات' },
+  { key: 'isolation_rate', badge: 'استمارة (3)' },
+  { key: 'patient_count',  badge: 'مرفق (6)' }
+];
 
-  const totalMDRO = cases.length;
-  const totalKleb = cases.filter(c => c.genus === 'Klebsiella').length;
-  const totalStay = data.reduce((a,r) => a+r.stay, 0);
-  const overallRate = totalStay > 0 ? (totalMDRO/totalStay*1000).toFixed(2) : '—';
+function _repEsc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+  });
+}
+function _repAbxList(s) {
+  return String(s || '').split(' - ').map(function (x) { return x.trim(); }).filter(Boolean);
+}
+function _repDays(a, b) {
+  try { return daysBetween(a, b); } catch (e) { return null; }
+}
 
-  const mdrN = cases.filter(c=>isMDR(c.resistance)).length;
-  const xdrN = cases.filter(c=>c.resistance==='XDR').length;
-  const pdrN = cases.filter(c=>c.resistance==='PDR').length;
+/* ── الأنتيبيوجرام: تجميع للحقول المسجَّلة، لا نسبة على غير المسجَّل ── */
+function _repAntibiogram() {
+  var rows = getExpandedCases(currentYear, currentMonth);
+  var map = {}, order = [];
+  rows.forEach(function (c) {
+    var org = c.genus || 'غير محدد';
+    if (!map[org]) { map[org] = { org: org, n: 0, drugs: {} }; order.push(org); }
+    var o = map[org];
+    o.n++;
+    var seen = {};
+    [['S', _repAbxList(c.sensitive)], ['I', _repAbxList(c.intermediate)], ['R', _repAbxList(c.resistant)]]
+      .forEach(function (pair) {
+        pair[1].forEach(function (d) {
+          if (seen[d]) return;
+          seen[d] = 1;
+          if (!o.drugs[d]) o.drugs[d] = { d: d, S: 0, I: 0, R: 0, n: 0 };
+          o.drugs[d][pair[0]]++;
+          o.drugs[d].n++;
+        });
+      });
+  });
+  var orgs = order.map(function (k) {
+    var o = map[k];
+    var drugs = Object.keys(o.drugs).map(function (d) {
+      var t = o.drugs[d];
+      return { d: d, n: t.n, pct: t.n > 0 ? Math.round(t.S / t.n * 100) : 0, S: t.S, I: t.I, R: t.R };
+    }).filter(function (x) { return x.n >= REP_MIN_N; })
+      .sort(function (a, b) { return b.pct - a.pct || a.d.localeCompare(b.d); });
+    return { org: o.org, n: o.n, drugs: drugs };
+  }).sort(function (a, b) { return b.n - a.n; });
+  return orgs;
+}
 
-  document.getElementById('reportStats').innerHTML = `
-    <div class="stat-card"><div class="val">${totalMDRO}</div><div class="lbl">إجمالي عينات MDRO</div></div>
-    <div class="stat-card warn"><div class="val">${totalKleb}</div><div class="lbl">عينات كليبسيلا المقاومة</div></div>
-    <div class="stat-card success"><div class="val">${totalStay.toLocaleString()}</div><div class="lbl">إجمالي أيام الإقامة</div></div>
-    <div class="stat-card ${parseFloat(overallRate)>5?'danger':''}"><div class="val">${overallRate}</div><div class="lbl">المعدل الإجمالي / 1000 يوم</div></div>
-  `;
+/* ── مكتسب من المستشفى مقابل مجتمعي، بالقسم ── */
+function _repHAI() {
+  var rows = getExpandedCases(currentYear, currentMonth);
+  var map = {}, order = [];
+  rows.forEach(function (c) {
+    var d = c.dept || 'غير محدد';
+    if (!map[d]) { map[d] = { dept: d, hai: 0, com: 0 }; order.push(d); }
+    if (c._isHAI) map[d].hai++; else map[d].com++;
+  });
+  return order.map(function (d) { return map[d]; })
+    .sort(function (a, b) { return (b.hai + b.com) - (a.hai + a.com); });
+}
 
-  const deptsWithCases = [...new Set(cases.map(c=>c.dept))].filter(Boolean);
-  const deptsCount = deptsWithCases.length;
-  const deptsSummary = deptsWithCases.map(d => {
-    const n = cases.filter(c=>c.dept===d).length;
-    return `${d}: ${n}`;
-  }).join(' | ');
-  const total = cases.length;
-  document.getElementById('resistanceStats').innerHTML = `
-    <div class="stat-card" onclick="showResistancePopup('MDR')" style="cursor:pointer"><div class="val">${mdrN}</div><div class="lbl">MDR (نسبة ${total>0?(mdrN/total*100).toFixed(1):0}%) 👆</div></div>
-    <div class="stat-card warn" onclick="showResistancePopup('XDR')" style="cursor:pointer"><div class="val">${xdrN}</div><div class="lbl">XDR (نسبة ${total>0?(xdrN/total*100).toFixed(1):0}%) 👆</div></div>
-    <div class="stat-card danger" onclick="showResistancePopup('PDR')" style="cursor:pointer"><div class="val">${pdrN}</div><div class="lbl">PDR (نسبة ${total>0?(pdrN/total*100).toFixed(1):0}%) 👆</div></div>
-    <div class="stat-card success" onclick="showDeptsPopup()" style="cursor:pointer" title="${deptsSummary}"><div class="val">${deptsCount}</div><div class="lbl">أقسام بها حالات 👆</div></div>
-  `;
-  window._deptsWithCases = deptsWithCases;
-  window._casesForDepts = cases;
-
-  const tbody = document.getElementById('reportBody');
-  if (data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="empty"><p>لا توجد بيانات</p></td></tr>';
-    return;
+/* ── المعدل لكل ١٠٠٠ يوم إقامة، شهرًا بشهر وبالقسم ── */
+function _repRates() {
+  var out = [];
+  for (var i = 0; i < MONTHS.length; i++) {
+    var cases = getExpandedCases(currentYear, i).filter(function (c) { return c._isHAI; });
+    var stay = getStay(currentYear, i);
+    var days = 0;
+    Object.keys(stay).forEach(function (k) { days += parseFloat(stay[k]) || 0; });
+    if (cases.length === 0 && days === 0) continue;
+    out.push({ month: MONTHS[i], n: cases.length, days: days, rate: days > 0 ? cases.length / days * 1000 : null });
   }
-  let i = 1;
-  let totalRow = `<tr style="background:#f0f4f8;font-weight:700">
-    <td colspan="2">الإجمالي</td>
-    <td>${totalMDRO}</td><td>${totalKleb}</td>
-    <td>${totalStay.toLocaleString()}</td>
-    <td>${overallRate}</td>
-    <td>${totalStay>0?(totalKleb/totalStay*1000).toFixed(2):'—'}</td>
-  </tr>`;
+  return out.slice(-6);
+}
+function _repRatesByDept() {
+  var cases = getExpandedCases(currentYear, currentMonth).filter(function (c) { return c._isHAI; });
+  var stay = getStay(currentYear, currentMonth);
+  var map = {}, order = [];
+  cases.forEach(function (c) {
+    var d = c.dept || 'غير محدد';
+    if (!map[d]) { map[d] = { dept: d, n: 0 }; order.push(d); }
+    map[d].n++;
+  });
+  return order.map(function (d) {
+    var days = parseFloat(stay[d]) || 0;
+    return { dept: d, n: map[d].n, days: days, rate: days > 0 ? map[d].n / days * 1000 : null };
+  }).sort(function (a, b) {
+    if (a.rate == null && b.rate == null) return 0;
+    if (a.rate == null) return 1;
+    if (b.rate == null) return -1;
+    return b.rate - a.rate;
+  }).slice(0, 4);
+}
 
-  tbody.innerHTML = data.map(r => {
-    const rMDRO = r.rate_mdro.toFixed(2);
-    const rKleb = r.rate_kleb.toFixed(2);
-    const rClass = r.rate_mdro > 10 ? 'rate-high' : r.rate_mdro > 5 ? 'rate-mid' : 'rate-low';
-    return `<tr>
-      <td>${i++}</td>
-      <td>${r.dept}</td>
-      <td>${r.mdro}</td>
-      <td>${r.kleb}</td>
-      <td>${r.stay.toLocaleString()}</td>
-      <td><span class="rate-badge ${rClass}">${r.stay>0?rMDRO:'—'}</span></td>
-      <td>${r.stay>0?rKleb:'—'}</td>
-    </tr>`;
-  }).join('') + totalRow;
+/* ── فحص الحقول الناقصة ── */
+function _repMissing() {
+  var cases = getCases(currentYear, currentMonth);
+  var expanded = getExpandedCases(currentYear, currentMonth);
+  var stay = getStay(currentYear, currentMonth);
+  var profiles = getIsoProfiles(currentYear, currentMonth);
+  var isolated = [];
+  try { isolated = getIsolatedCases(currentYear, currentMonth); } catch (e) { isolated = []; }
 
-  refreshIsoReport();
-  refreshFullCasesTable();
+  var deptSet = {};
+  expanded.forEach(function (c) { if (c.dept) deptSet[c.dept] = 1; });
+  var noDays = Object.keys(deptSet).filter(function (d) { return !(parseFloat(stay[d]) > 0); });
+
+  var noProfile = isolated.filter(function (c) { return !profiles[c.id]; });
+  var noVisits = isolated.filter(function (c) {
+    var p = profiles[c.id];
+    return p && (!p.visits || p.visits.length === 0);
+  });
+  var noSpecies = cases.filter(function (c) { return !c.species || c.species === 'غير محدد'; });
+  var outMonth = cases.filter(function (c) {
+    if (!c.result_date) return true;
+    var d = new Date(c.result_date);
+    return isNaN(d.getTime()) || d.getMonth() !== currentMonth;
+  });
+  var complete = cases.filter(function (c) {
+    return c.name && c.dept && c.genus && c.species && c.species !== 'غير محدد' && c.result_date && c.resistance;
+  }).length;
+
+  return { noDays: noDays, noProfile: noProfile, noVisits: noVisits, noSpecies: noSpecies, outMonth: outMonth, complete: complete, total: cases.length };
+}
+
+/* ── ملف الهيئة: يُرسم من نفس دالة التصدير، فلا يُفقد حقل ── */
+function _repSheetCard(cfg) {
+  var data = null;
+  try { data = buildSheetData(cfg.key); } catch (e) { data = null; }
+  if (!data) return '';
+  if (cfg.key === 'mdr_sheet') return _repRegisterCard(cfg, data);
+  var cols = data.cols || [], rows = data.rows || [];
+  var wide = cols.length > 12;
+  var head = cols.map(function (c) { return '<th>' + _repEsc(c) + '</th>'; }).join('');
+  var body = rows.map(function (r) {
+    return '<tr>' + r.map(function (v) { return '<td>' + _repEsc(v) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+
+  var table = '<div class="sheet-table"><table class="sheet' + (wide ? ' wide' : '') + '"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  if (!rows.length) {
+    table = '<div class="paper-empty">لا توجد بيانات في هذا الشهر.</div>';
+  }
+
+  var cards = '';
+  if (rows.length) {
+    if (cfg.key === 'patient_count') {
+      cards = _repPatientCountCards(cols, rows);
+    } else {
+      var pIdx = 1;
+      cols.forEach(function (c, i) {
+        if (/القسم|اسم المريض|الاسم/.test(String(c)) && i > 0 && pIdx === 1) pIdx = i;
+      });
+      cards = '<div class="sheet-cards">' + rows.map(function (r, ri) {
+        var title = _repEsc(r[pIdx] || ('صف ' + (ri + 1)));
+        var meta = cols.map(function (c, ci) {
+          if (ci === pIdx || ci === 0) return '';
+          var v = r[ci];
+          return v === '' || v == null ? '' : _repEsc(v);
+        }).filter(Boolean).slice(0, 3).join(' · ');
+        var kv = cols.map(function (c, ci) {
+          return '<div class="sheet-kv"><b>' + _repEsc(c) + '</b><span>' + _repEsc(r[ci] === '' ? '—' : r[ci]) + '</span></div>';
+        }).join('');
+        return '<div class="sheet-card">' +
+          '<div class="sheet-top" onclick="this.parentNode.classList.toggle(\'open\')">' +
+            '<div><div class="sheet-id">' + title + '</div><div class="sheet-meta">' + meta + '</div></div>' +
+            '<span class="sheet-caret">كل البيانات</span>' +
+          '</div>' +
+          '<div class="sheet-body">' + kv + '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+  }
+
+  return '<div class="paper">' +
+    '<div class="paper-head">' +
+      '<span class="badge-att">' + _repEsc(cfg.badge) + '</span>' +
+      '<div><div class="paper-title">' + _repEsc(data.title || '') + '</div>' +
+      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + cols.length + ' عمودًا، ' + rows.length + ' صفًّا كما في الملف المصدَّر</div></div>' +
+      '<div class="paper-tools">' +
+        '<button class="tool-btn pri" onclick="repExport(\'' + cfg.key + '\',\'pdf\')">طباعة</button>' +
+        '<button class="tool-btn opt" onclick="repExport(\'' + cfg.key + '\',\'excel\')">تصدير Excel</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="paper-body">' + table + cards +
+      '<div class="paper-mark">بيانات الشهر الفعلي — تُطابق الملف المصدَّر حرفًا بحرف</div>' +
+    '</div>' +
+  '</div>';
+}
+
+
+/* ── سجل الحالات: جدول مختصر يُفتح صفًّا صفًّا، وكل حقل موجود ── */
+var REG_LIST_COLS = ['Sensitive', 'Intermediate Sensitivity', 'Resistant'];
+function _repRegMeta(cols) {
+  // مواضع الأعمدة المختصرة في الجدول العلوي
+  function idx(re) { for (var i = 0; i < cols.length; i++) { if (re.test(String(cols[i]))) return i; } return -1; }
+  return {
+    file: idx(/رقم الملف/), name: idx(/اسم المريض/), dept: idx(/اسم القسم/),
+    admit: idx(/تاريخ الدخول/), culture: idx(/تاريخ سحب المزرعة/), result: idx(/تاريخ ظهور النتيجة/),
+    genus: idx(/Genus/), species: idx(/Species/), res: idx(/نمط المقاومة/), sample: idx(/نوع العينة/)
+  };
+}
+function _repChips(v) {
+  var list = _repAbxList(v);
+  if (!list.length) return '<span style="color:var(--text2)">—</span>';
+  return '<div class="abx-chips">' + list.map(function (d) {
+    return '<span class="abx-chip">' + _repEsc(d) + '</span>';
+  }).join('') + '</div>';
+}
+function _repRegisterCard(cfg, data) {
+  var cols = data.cols || [], rows = data.rows || [];
+  var m = _repRegMeta(cols);
+  var exp = [];
+  try { exp = getExpandedCases(currentYear, currentMonth); } catch (e) { exp = []; }
+
+  var head = '<tr><th style="width:26px">#</th>' +
+    '<th style="width:58px">رقم الملف</th>' +
+    '<th>اسم المريض</th>' +
+    '<th>القسم</th>' +
+    '<th style="width:82px">الدخول</th>' +
+    '<th style="width:82px">المزرعة</th>' +
+    '<th style="width:82px">النتيجة</th>' +
+    '<th>الميكروب</th>' +
+    '<th style="width:64px">المقاومة</th>' +
+    '<th style="width:78px">العينة</th>' +
+    '<th style="width:64px">HAI</th>' +
+    '<th style="width:44px"></th></tr>';
+
+  var body = '';
+  if (!rows.length) {
+    body = '<tr><td colspan="12" class="paper-empty">لا توجد حالات مسجَّلة في هذا الشهر.</td></tr>';
+  } else {
+    rows.forEach(function (r, i) {
+      var hai = exp[i] ? (exp[i]._isHAI ? 'نعم' : 'لا') : '—';
+      var org = [r[m.genus], r[m.species]].filter(Boolean).join(' ');
+      body += '<tr class="reg2-row" onclick="repToggleRow(this)">' +
+        '<td>' + (i + 1) + '</td>' +
+        '<td>' + _repEsc(r[m.file] || '—') + '</td>' +
+        '<td class="reg2-txt">' + _repEsc(r[m.name] || '') + '</td>' +
+        '<td class="reg2-txt">' + _repEsc(r[m.dept] || '') + '</td>' +
+        '<td>' + _repEsc(r[m.admit] || '') + '</td>' +
+        '<td>' + _repEsc(r[m.culture] || '') + '</td>' +
+        '<td>' + _repEsc(r[m.result] || '') + '</td>' +
+        '<td class="reg2-txt">' + _repEsc(org) + '</td>' +
+        '<td>' + _repEsc(r[m.res] || '') + '</td>' +
+        '<td>' + _repEsc(r[m.sample] || '') + '</td>' +
+        '<td>' + hai + '</td>' +
+        '<td class="reg2-caret">▾</td>' +
+      '</tr>';
+
+      var lists = '';
+      REG_LIST_COLS.forEach(function (lc) {
+        var ci = cols.indexOf(lc);
+        if (ci < 0) return;
+        lists += '<div class="det-list"><div class="det-h">' + _repEsc(lc) + '</div>' + _repChips(r[ci]) + '</div>';
+      });
+      var kv = '';
+      cols.forEach(function (c, ci) {
+        if (REG_LIST_COLS.indexOf(String(c)) >= 0) return;      // تُعرض كشرائح تحت
+        kv += '<div class="sheet-kv"><b>' + _repEsc(c) + '</b><span>' + _repEsc(r[ci] === '' || r[ci] == null ? '—' : r[ci]) + '</span></div>';
+      });
+      body += '<tr class="reg2-det"><td colspan="12">' +
+        '<div class="det-wrap">' +
+          '<div class="det-cols">' + kv + '</div>' +
+          '<div class="det-lists">' + lists + '</div>' +
+        '</div>' +
+      '</td></tr>';
+    });
+  }
+
+  var table = '<div class="reg2-wrap"><table class="reg2"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+
+  // الهاتف: بطاقة لكل حالة، تبدأ بالحالة والقسم والميكروب
+  var cards = '';
+  if (rows.length) {
+    cards = '<div class="reg2-cards">' + rows.map(function (r, i) {
+      var hai = exp[i] ? (exp[i]._isHAI ? 'نعم' : 'لا') : '—';
+      var org = [r[m.genus], r[m.species]].filter(Boolean).join(' ');
+      var lists = '';
+      REG_LIST_COLS.forEach(function (lc) {
+        var ci = cols.indexOf(lc);
+        if (ci < 0) return;
+        lists += '<div class="det-list"><div class="det-h">' + _repEsc(lc) + '</div>' + _repChips(r[ci]) + '</div>';
+      });
+      var kv = '';
+      cols.forEach(function (c, ci) {
+        if (REG_LIST_COLS.indexOf(String(c)) >= 0) return;
+        kv += '<div class="sheet-kv"><b>' + _repEsc(c) + '</b><span>' + _repEsc(r[ci] === '' || r[ci] == null ? '—' : r[ci]) + '</span></div>';
+      });
+      return '<div class="reg2-card">' +
+        '<div class="sheet-top" onclick="this.parentNode.classList.toggle(\'open\')">' +
+          '<div><div class="sheet-id">حالة ' + (i + 1) + ' · ' + _repEsc(r[m.dept] || '') + '</div>' +
+          '<div class="sheet-meta">' + _repEsc(org) + ' · ' + _repEsc(r[m.res] || '') + ' · ' + _repEsc(r[m.sample] || '') +
+            ' · HAI: ' + hai + '</div></div>' +
+          '<span class="sheet-caret">كل البيانات</span>' +
+        '</div>' +
+        '<div class="sheet-body">' + kv + lists + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  return '<div class="paper">' +
+    '<div class="paper-head">' +
+      '<span class="badge-att">' + _repEsc(cfg.badge) + '</span>' +
+      '<div><div class="paper-title">' + _repEsc(data.title || '') + '</div>' +
+      '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + cols.length + ' عمودًا، ' + rows.length +
+        ' صفًّا — اضغط الصف لفتح كل الحقول. الطباعة والتصدير يحملان الشيت كاملًا كما هو.</div></div>' +
+      '<div class="paper-tools">' +
+        '<button class="tool-btn pri" onclick="repExport(\'' + cfg.key + '\',\'pdf\')">طباعة</button>' +
+        '<button class="tool-btn opt" onclick="repExport(\'' + cfg.key + '\',\'excel\')">تصدير Excel</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="paper-body">' + table + cards +
+      '<div class="paper-mark">كل حقول الشيت موجودة: المختصر في الصف، والباقي في اللوحة التي تُفتح.</div>' +
+    '</div>' +
+  '</div>';
+}
+function repToggleRow(tr) {
+  var next = tr.nextElementSibling;
+  if (!next || !next.classList.contains('reg2-det')) return;
+  var open = next.classList.toggle('open');
+  tr.classList.toggle('open', open);
+}
+
+function _repPatientCountCards(cols, rows) {
+  var dayRows = rows.slice(0, rows.length - 1);
+  var totalRow = rows[rows.length - 1];
+  var out = [];
+  for (var ci = 1; ci < cols.length; ci++) {
+    var tot = totalRow[ci];
+    var days = [];
+    dayRows.forEach(function (r) {
+      var v = r[ci];
+      if (v !== '' && v != null && v !== 0 && v !== '0') days.push(_repEsc(r[0]) + ': ' + _repEsc(v));
+    });
+    out.push('<div class="sheet-card' + (days.length ? '' : ' zero') + '">' +
+      '<div class="sheet-top"' + (days.length ? ' onclick="this.parentNode.classList.toggle(\'open\')"' : '') + '>' +
+        '<div class="sheet-id">' + _repEsc(cols[ci]) + '</div>' +
+        '<span class="sheet-caret">' + (tot === '' || tot == null ? '0' : _repEsc(tot)) + '</span>' +
+      '</div>' +
+      (days.length ? '<div class="sheet-body" style="display:block"><div class="sheet-kv"><b>الأيام المسجَّلة</b><span>' + days.join(' · ') + '</span></div></div>' : '') +
+    '</div>');
+  }
+  return '<div class="sheet-cards">' + out.join('') + '</div>';
+}
+
+function repExport(sheet, fmt) {
+  openExportModal();
+  selectSheet(sheet);
+  if (fmt === 'pdf') selectFmt('pdf');
+}
+
+/* ── الرسم ── */
+function renderReports() {
+  var root = document.getElementById('repRoot');
+  if (!root) return;
+  var orgs = _repAntibiogram();
+  var sel = window._repOrg || (orgs.length ? orgs[0].org : null);
+  var hai = _repHAI();
+  var rates = _repRates();
+  var byDept = _repRatesByDept();
+  var miss = _repMissing();
+
+  /* ── الطبقة الثانية ── */
+  var h = '';
+  h += '<div class="rep-head"><div class="rep-kicker">الطبقة الثانية</div>' +
+       '<h2>ما لا يستطيع الورق فعله</h2>' +
+       '<p>تحليل داخلي محسوب من بيانات الشهر نفسها — ' + _repEsc(MONTHS[currentMonth]) + ' ' + currentYear +
+       ' — وليس جزءًا من ورق الهيئة المُرسَل. ولا يُطبع هنا أي رقم بصفر بالمئة: كل نسبة مقامها صفر تُكتب «غير محسوب».</p></div>';
+
+  /* الأنتيبيوجرام */
+  h += '<div class="card" style="margin-bottom:12px">' +
+       '<div class="card-title"><span class="icon">💊</span> الأنتيبيوجرام التراكمي — نسبة الحساسية</div>' +
+       '<div class="rep-note">من قوائم الحساسية المسجَّلة لكل حالة. ولا يظهر المضاد إلا إذا بلغ عدد العينات المسجَّلة له ' + REP_MIN_N + ' عينة أو أكثر، والرقم المجاور له هو عدد العينات.</div>';
+  if (!orgs.length) {
+    h += '<div class="abx-empty">لا توجد عزلات مسجَّلة في هذا الشهر.</div>';
+  } else {
+    h += '<div class="abx-org">' + orgs.map(function (o) {
+      var cls = o.org === sel ? ' class="on"' : '';
+      var lab = o.org + ' (' + o.n + ')' + (o.n < REP_MIN_N ? ' — عدد قليل' : '');
+      return '<button' + cls + ' onclick="window._repOrg=' + JSON.stringify(o.org).replace(/"/g, '&quot;') + ';renderReports()">' + _repEsc(lab) + '</button>';
+    }).join('') + '</div>';
+
+    var cur = orgs.filter(function (o) { return o.org === sel; })[0] || orgs[0];
+    if (cur.n < REP_MIN_N || !cur.drugs.length) {
+      h += '<div class="abx-empty">عدد عزلات ' + _repEsc(cur.org) + ' ' + cur.n + ' فقط، وهو أقل من ' + REP_MIN_N +
+           ' — فلا تُعرض نسبة حساسية، لأن النسبة على هذا العدد لا تعبّر عن شيء.</div>';
+    } else {
+      h += '<div class="abx-flex"><div><table class="abx"><thead><tr><th style="width:38%">المضاد</th><th>نسبة الحساسية</th><th style="width:46px">n</th></tr></thead><tbody>' +
+        cur.drugs.map(function (d) {
+          return '<tr><td>' + _repEsc(d.d) + '</td><td><div class="abx-cell"><span class="abx-pct">' + d.pct + '%</span>' +
+            '<span class="abx-bar"><i style="width:' + d.pct + '%"></i></span></div></td><td class="abx-n">' + d.n + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="abx-read"><h4>قراءة الأرقام</h4><ul>' +
+          '<li>أعلى نسبة مسجَّلة: <b>' + _repEsc(cur.drugs[0].d) + ' (' + cur.drugs[0].pct + '%)</b>، وأقلها: <b>' +
+            _repEsc(cur.drugs[cur.drugs.length - 1].d) + ' (' + cur.drugs[cur.drugs.length - 1].pct + '%)</b> — والرقم يصف ما جرى تسجيله فقط، وليس توصية علاجية.</li>' +
+          '<li>الرقم مبني على <b>' + cur.n + ' عزلة</b> من ' + _repEsc(cur.org) + '، والمضادات التي لم تبلغ ' + REP_MIN_N + ' عينة لا تظهر.</li>' +
+          '<li>لا يفرّق التطبيق بين «لم يُجرَ» و«لم يُسجَّل»، فالمقام هو العينات المسجَّلة فقط.</li>' +
+        '</ul></div></div>';
+    }
+    h += '<div class="abx-caveat">هذا تجميع للحقول المسجَّلة في ملفات الحالات، وليس أنتيبيوجرامًا معتمدًا ولا دليلًا علاجيًا. وقبل التعامل معه كأنتيبيوجرام، يجب الاتفاق مع معمل المستشفى على تعريف العزلة الواحدة، وعلى كيفية إزالة التكرارات، وعلى الفرق بين «لم يُجرَ» و«لم يُسجَّل»، وعلى ما إذا كانت الحالات المسجَّلة تمثّل المستشفى.</div>';
+  }
+  h += '</div>';
+
+  /* HAI مقابل مجتمعي + المعدل */
+  var haiRows = hai.map(function (r) {
+    var tot = r.hai + r.com;
+    var pct = tot > 0 ? Math.round(r.hai / tot * 100) : null;
+    return '<tr><td>' + _repEsc(r.dept) + '</td><td class="num">' + r.hai + '</td><td class="num">' + r.com +
+      '</td><td class="num">' + (pct == null ? 'غير محسوب' : pct + '%') + '</td><td class="num">' + tot + '</td></tr>';
+  }).join('');
+  var haiTot = hai.reduce(function (a, r) { return { hai: a.hai + r.hai, com: a.com + r.com }; }, { hai: 0, com: 0 });
+
+  var rateRows = rates.map(function (r) {
+    return '<tr><td>' + _repEsc(r.month) + '</td><td class="num">' + (r.rate == null ? 'غير محسوب' : r.rate.toFixed(1)) +
+      '</td><td class="num">' + r.n + ' / ' + r.days.toLocaleString() + '</td></tr>';
+  }).join('');
+  var deptRows = byDept.map(function (r) {
+    return '<tr><td>' + _repEsc(r.dept) + '</td><td class="num">' + (r.rate == null ? 'غير محسوب' : r.rate.toFixed(1)) +
+      '</td><td class="num">' + (r.days > 0 ? r.days.toLocaleString() : '—') + '</td></tr>';
+  }).join('');
+
+  h += '<div class="rep-grid two" style="margin-bottom:12px">' +
+    '<div class="card"><div class="card-title"><span class="icon">🏥</span> مكتسب من المستشفى مقابل مجتمعي — حسب القسم</div>' +
+      '<div class="rep-note">مكتسب من المستشفى = مزرعة بعد ثلاثة أيام أو أكثر من الدخول.</div>' +
+      (hai.length ? '<table class="rep-t"><thead><tr><th>القسم</th><th class="num">من المستشفى</th><th class="num">مجتمعي</th><th class="num">% HAI</th><th class="num">إجمالي</th></tr></thead><tbody>' +
+        haiRows + '<tr class="tot"><td>الإجمالي</td><td class="num">' + haiTot.hai + '</td><td class="num">' + haiTot.com + '</td><td class="num">' +
+        (haiTot.hai + haiTot.com > 0 ? Math.round(haiTot.hai / (haiTot.hai + haiTot.com) * 100) + '%' : 'غير محسوب') +
+        '</td><td class="num">' + (haiTot.hai + haiTot.com) + '</td></tr></tbody></table>'
+        : '<div class="abx-empty">لا توجد حالات مسجَّلة في هذا الشهر.</div>') +
+      '<div class="rep-note" style="margin:9px 0 0">هذا هو التقسيم المسجَّل لكل قسم كما هو. وتصنيف «مكتسب من المستشفى» ناتج عن أن مزرعة الحالة بعد ثلاثة أيام أو أكثر من الدخول — والجدول يعرض التصنيف الموجود في الملف، ولا يستنتج سببًا ولا أولوية من الأرقام.</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title"><span class="icon">📈</span> المعدل لكل ١٠٠٠ يوم إقامة</div>' +
+      '<div class="rep-note">البسط هو عدد العينات المكتسبة من المستشفى، والمقام هو أيام الإقامة المسجَّلة للشهر.</div>' +
+      (rates.length ? '<table class="rep-t"><thead><tr><th>الشهر</th><th class="num">المعدل</th><th class="num">عينات / أيام</th></tr></thead><tbody>' + rateRows + '</tbody></table>'
+        : '<div class="abx-empty">لا توجد بيانات في هذا العام.</div>') +
+      (deptRows ? '<div style="margin-top:12px"><table class="rep-t"><thead><tr><th>القسم (أعلى ٤)</th><th class="num">المعدل</th><th class="num">أيام الإقامة</th></tr></thead><tbody>' + deptRows + '</tbody></table></div>' : '') +
+    '</div></div>';
+
+  /* فحص الحقول الناقصة */
+  function chip(n, kind) { return n > 0 ? '<span class="chip ' + kind + '">' + (kind === 'bad' ? 'ناقص' : 'راجع') + '</span>' : '<span class="chip ok">مكتمل</span>'; }
+  h += '<div class="card" style="margin-bottom:18px">' +
+    '<div class="card-title"><span class="icon">🔎</span> فحص الحقول الناقصة قبل الطباعة</div>' +
+    '<div class="rep-note">هذا فحص للحقول الناقصة في بيانات الشهر — وليس إذنًا بالإرسال ولا شهادة بأن الورق جاهز. والورق المُرسَل هو الموجود في الطبقة الأولى كما هو، وهذا الفحص يلفت النظر فقط إلى المواضع التي تحتاج إلى ضبط قبل الطباعة.</div>' +
+    '<div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">أقسام بدون أيام إقامة<small>لا يُحسب لها المعدل، وتظهر «غير محسوب» وليس صفرًا' +
+        (miss.noDays.length ? ' — ' + _repEsc(miss.noDays.slice(0, 6).join('، ')) : '') + '</small></div>' +
+        '<div class="rdy-n">' + miss.noDays.length + '</div>' + chip(miss.noDays.length, 'bad') + '</div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون ملف عزل<small>غير داخلة في معدل الالتزام</small></div>' +
+        '<div class="rdy-n">' + miss.noProfile.length + '</div>' + chip(miss.noProfile.length, 'bad') + '</div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون زيارات مسجَّلة<small>الالتزام يُحسب على الزيارات فقط</small></div>' +
+        '<div class="rdy-n">' + miss.noVisits.length + '</div>' + chip(miss.noVisits.length, 'warn') + '</div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات فيها species «غير محدد»<small>تظهر في الأنتيبيوجرام تحت «غير محدد»</small></div>' +
+        '<div class="rdy-n">' + miss.noSpecies.length + '</div>' + chip(miss.noSpecies.length, 'warn') + '</div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات تاريخ نتيجتها خارج الشهر<small>غير داخلة في عدّ الشهر</small></div>' +
+        '<div class="rdy-n">' + miss.outMonth.length + '</div>' + chip(miss.outMonth.length, 'warn') + '</div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات مكتملة البيانات<small>جاهزة للتصدير كما هي — من ' + miss.total + ' حالة</small></div>' +
+        '<div class="rdy-n">' + miss.complete + '</div><span class="chip ok">مكتمل</span></div>' +
+    '</div>' +
+    '<div class="rdy-foot">المعدلات المرتبطة بأجهزة (CLABSI / CAUTI / VAP) غير موجودة في التقرير لأن التطبيق لا يسجّل أيام الأجهزة — ولن نضع خانة فارغة.</div>' +
+  '</div>';
+
+  /* ── الطبقة الأولى ── */
+  h += '<div class="rep-head"><div class="rep-kicker gold">الطبقة الأولى</div>' +
+       '<h2>ورق الهيئة — جاهز للطباعة والتصدير</h2>' +
+       '<p>الملفات الأربعة كما هي، كاملة، دون حذف أي حقل أو استبدال أي رقم بملخّص. وعلى الهاتف يُفتح السجل والجداول صفًّا صفًّا بدلًا من التمرير الجانبي.</p></div>' +
+       '<div class="pack">' + REP_SHEETS.map(_repSheetCard).join('') + '</div>';
+
+  root.innerHTML = h;
+}
+
+function refreshReport() {
+  try { renderReports(); } catch (e) { console.error("renderReports", e); }
 }
 
 function refreshIsoReport() {
