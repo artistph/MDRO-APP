@@ -4788,6 +4788,8 @@ main:has(#tab-report.active) { max-width: 1400px; }
 #tab-report .reg2-cards { display:none; }
 #tab-report .sheet-top > div:first-child { flex:1 1 auto; min-width:0; }
 #tab-report .reg2-card .sheet-id, #tab-report .reg2-card .sheet-meta { overflow-wrap:anywhere; white-space:normal; }
+#tab-report .reg2-nm { overflow-wrap:anywhere; }
+#tab-report .reg2-no { white-space:nowrap; }
 #tab-report .reg2-card { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; overflow:hidden; background: var(--card); }
 #tab-report .reg2-card.open .sheet-body { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
 #tab-report .reg2-card .det-list { grid-column:1 / -1; }
@@ -9772,6 +9774,7 @@ var REP_FORMS = {
   cas: ['حالة واحدة', 'حالتان', 'حالات', 'حالة']
 };
 function _repArCount(n, forms) {
+  if (n === 0) return '0 ' + forms[2];   // الصفر يأخذ جمع القلة: 0 صفوف، 0 حالات
   if (n === 1) return forms[0];
   if (n === 2) return forms[1];
   if (n >= 3 && n <= 10) return n + ' ' + forms[2];
@@ -10057,7 +10060,8 @@ function _repRegisterCard(cfg, data) {
       return '<div class="reg2-card">' +
         '<div class="sheet-top" onclick="this.parentNode.classList.toggle(\'open\')">' +
           '<div>' +
-            '<div class="sheet-id">' + _repEsc(r[m.name] || '') + ' · حالة ' + (i + 1) + '</div>' +
+            '<div class="sheet-id"><span class="reg2-nm">' + _repEsc(r[m.name] || '') + '</span>' +
+              '<span class="reg2-no" style="white-space:nowrap">\u00A0· حالة ' + (i + 1) + '</span></div>' +
             '<div class="sheet-meta">ملف ' + _repEsc(r[m.file] || '—') + ' · ' + _repEsc(r[m.dept] || '') + '</div>' +
             '<div class="sheet-meta">' + _repEsc(org) + ' · ' + _repEsc(r[m.res] || '') + ' · ' + _repEsc(r[m.sample] || '') +
               ' · HAI: ' + hai + '</div>' +
