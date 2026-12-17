@@ -3799,6 +3799,16 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .csel > .csel-btn:focus-visible,
   .csel > .csel-btn.open { outline: none; border-color: var(--accent, #1a7fa8); box-shadow: 0 0 0 3px rgba(47,197,224,.20); }
   .csel > .csel-btn[disabled] { opacity: .55; cursor: not-allowed; }
+  /* حجاب بيسد الضغطة اللي مش على القائمة — نفس فكرة منتقي المضادات */
+  .csel-scrim {
+    position: fixed; inset: 0; background: rgba(0,0,0,.30);
+    touch-action: none;
+  }
+  .csel-panel .csel-title {
+    padding: 2px 6px 8px; margin: 0 0 4px;
+    border-bottom: 1px solid var(--border, #d0dce8);
+    font-size: 12px; font-weight: 800; color: var(--text2, #6b7f96); text-align: right;
+  }
   .csel-panel {
     position: fixed; z-index: 9000; box-sizing: border-box;
     padding: 6px; border-radius: 12px;
@@ -6549,17 +6559,38 @@ function _cselEnhanceAll() {
   document.querySelectorAll('.case-form-scope select').forEach(_cselEnhance);
 }
 
-function _cselClose() {
+function _cselClose(restoreFocus) {
   if (!_cselOpen) return;
-  const { panel, btn } = _cselOpen;
+  const { panel, btn, scrim } = _cselOpen;
   if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+  /* الحجاب بيتشال بعد دورة واحدة عشان الضغطة اللي قفلت القائمة تتاكل ومتوصلش لحقل تحتها */
+  if (scrim) setTimeout(() => { try { if (scrim.parentNode) scrim.parentNode.removeChild(scrim); } catch (e) {} }, 0);
   if (btn) btn.classList.remove('open');
   _cselOpen = null;
   removeLayer('cselPanel');
   document.removeEventListener('pointerdown', _cselOutside, true);
   document.removeEventListener('mousedown', _cselOutside, true);
   window.removeEventListener('scroll', _cselOnScroll, true);
-  window.removeEventListener('resize', _cselClose);
+  window.removeEventListener('resize', _cselOnResize);
+  /* بعد دورة واحدة، عشان الضغطة اللي بعدها (click المتولّد من اللمسة) متشيلش الفوكس */
+  if (restoreFocus && btn) setTimeout(() => { try { btn.focus({ preventScroll: true }); } catch (e) {} }, 0);
+}
+
+function _cselOnResize() { _cselClose(); }
+
+/* الضغطة اللي بعد الاختيار بتتبعت للي تحت النقطة بعد ما القائمة اتشالت، فممكن تفتح قائمة تانية.
+   بنمسك أول ضغطة بعد الاختيار ونبلعها. */
+function _cselSwallowNextClick() {
+  let t = null;
+  const stop = (e) => { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} cleanup(); };
+  const cleanup = () => {
+    document.removeEventListener('click', stop, true);
+    document.removeEventListener('pointerup', stop, true);
+    if (t) clearTimeout(t);
+  };
+  document.addEventListener('click', stop, true);
+  document.addEventListener('pointerup', stop, true);
+  t = setTimeout(cleanup, 400);
 }
 
 function _cselOutside(e) {
@@ -6586,7 +6617,24 @@ function _cselToggle(sel) {
   const panel = document.createElement('div');
   panel.className = 'csel-panel';
   const opts = Array.prototype.slice.call(sel.options);
-  panel.innerHTML = opts.map((o, i) =>
+  /* عنوان بيقول القائمة بتاعة أنهي حقل — نفس أسلوب منتقي المضادات */
+  let _title = '';
+  try {
+    const fld = sel.closest('.field');
+    const lbl = fld ? fld.querySelector('label') : null;
+    _title = lbl ? (lbl.textContent || '').trim() : '';
+  } catch (e) {}
+  _title = _title.replace(/[*:]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!_title) {
+    const _names = {
+      f_gender: 'الجنس', f_dept: 'القسم', f_genus: 'الميكروب (Genus)', f_species: 'Species',
+      f_resistance: 'نمط المقاومة', f_sample: 'نوع العينة', f_devices: 'أجهزة اختراقية',
+      f_risk: 'عوامل الخطورة', f_blood_culture: 'مزرعة دم خلال ١٤ يوم', f_case_status: 'وضع الحالة'
+    };
+    _title = _names[sel.id] || 'اختر';
+  }
+  const _titleHTML = '<div class="csel-title">' + _title.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])) + '</div>';
+  panel.innerHTML = _titleHTML + opts.map((o, i) =>
     '<div class="csel-opt' + (i === sel.selectedIndex ? ' sel' : '') + '" data-i="' + i + '">' +
       '<span class="csel-tick">' + (i === sel.selectedIndex ? '✓' : '') + '</span>' +
       '<span class="csel-txt">' + (o.textContent || '').replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])) + '</span>' +
@@ -6608,10 +6656,9 @@ function _cselToggle(sel) {
     const footShown = !!(footRect && footRect.height > 0 && getComputedStyle(footEl).display !== 'none');
     const bottomEdge = footShown ? Math.round(footRect.top) : window.innerHeight;
     const freeArea = Math.max(180, bottomEdge - topEdge);
-    panel.style.top = Math.round(topEdge + freeArea / 2) + 'px';
-    panel.style.transform = 'translateY(-50%)';
-    // في صفحة الحالة الموحّدة الشريط العلوي مش موجود، فالشيت بياخد ٧٠٪ من المساحة الحرة
-    panel.style.maxHeight = Math.round(inMcPage ? Math.min(freeArea - 16, freeArea * 0.7) : freeArea - 16) + 'px';
+    /* ملزوق تحت المساحة الحرة فوق شريط الحفظ، وبحد أقصى ٥٥٪ منها — الحقل اللي بيتعبى يفضل ظاهر فوق */
+    panel.style.bottom = Math.max(8, Math.round(window.innerHeight - bottomEdge) + 8) + 'px';
+    panel.style.maxHeight = Math.max(140, Math.min(freeArea - 16, Math.round(freeArea * 0.55))) + 'px';
   } else {
     const maxH = 360;
     const below = window.innerHeight - r.bottom - 8;
@@ -6623,10 +6670,35 @@ function _cselToggle(sel) {
     if (openUp) panel.style.bottom = Math.round(window.innerHeight - r.top + 6) + 'px';
     else panel.style.top = Math.round(r.bottom + 6) + 'px';
   }
+  /* على الموبايل بس: حجاب بيسد الضغطة. على الديسكتوب القائمة ملزوقة بالحقل ومش بتغطي الفورم،
+     فسايبين السلوك زي ما هو (الضغطة برّه بتقفل القائمة وتوصل للحقل) */
+  let scrim = null;
+  if (isPhone) {
+    scrim = document.createElement('div');
+    scrim.className = 'csel-scrim';
+    scrim.style.zIndex = _nextLayerZ();
+    document.body.appendChild(scrim);
+    scrim.addEventListener('pointerdown', e => { e.preventDefault(); }, true);
+    scrim.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const _x = e.clientX, _y = e.clientY;
+      _cselClose(false);
+      /* الضغطة تتاكل ومتختارش حاجة، لكن المؤشر يروح للحقل اللي المستخدم كان بيقصده */
+      setTimeout(() => {
+        let el = null;
+        try { el = document.elementFromPoint(_x, _y); } catch (err) {}
+        if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.disabled) {
+          try { el.focus({ preventScroll: true }); } catch (err) {}
+        } else {
+          try { if (btn) btn.focus({ preventScroll: true }); } catch (err) {}
+        }
+      }, 0);
+    });
+  }
   panel.style.zIndex = _nextLayerZ();
   document.body.appendChild(panel);
 
-  _cselOpen = { sel, panel, btn, idx: Math.max(0, sel.selectedIndex) };
+  _cselOpen = { sel, panel, btn, scrim, idx: Math.max(0, sel.selectedIndex) };
   btn.classList.add('open');
   _cselPaint();
   pushLayer('cselPanel', function () { _cselClose(); });
@@ -6661,7 +6733,7 @@ function _cselToggle(sel) {
   document.addEventListener('pointerdown', _cselOutside, true);
   document.addEventListener('mousedown', _cselOutside, true);
   window.addEventListener('scroll', _cselOnScroll, true);
-  window.addEventListener('resize', _cselClose);
+  window.addEventListener('resize', _cselOnResize);
   try { btn.focus({ preventScroll: true }); } catch (e) {}
 }
 
@@ -6687,7 +6759,8 @@ function _cselPick(i) {
     sel.dispatchEvent(new Event('input', { bubbles: true }));
   }
   _cselSync(sel);
-  _cselClose();
+  _cselSwallowNextClick();
+  _cselClose(true);
 }
 
 function _cselKey(e, sel) {
