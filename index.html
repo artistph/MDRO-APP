@@ -3836,6 +3836,50 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 
 
   /* ═══ صفحة الحالة الموحّدة: عرض + تعديل في مكانه ═══ */
+  /* ═══ إضافة مزرعة لحالة موجودة ═══ */
+  .mc-bar-case { flex-wrap: wrap; }
+  .mc-bar-case .mc-btn.add-culture {
+    flex: 1 0 100%; max-width: none; height: 40px; padding: 0 10px; margin-inline-start: 0;
+    background: var(--accent, #1a7fa8); color: #fff; border: 1px solid transparent;
+  }
+  @media (min-width: 700px) { .mc-bar-case .mc-btn.add-culture { flex: 1 1 0; max-width: 150px; } }
+  .ac-chip {
+    display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 9px 12px;
+    border-radius: 11px; font-size: 12px; font-weight: 700;
+    background: #eaf7f0; border: 1px solid #b7e2cd; color: #14663f;
+  }
+  [data-dark="1"] .ac-chip { background: #122c21; border-color: #255c42; color: #8fe0b4; }
+  .ac-chip .ac-chip-x { margin-inline-start: auto; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 2px; }
+  .ac-ov { position: fixed; inset: 0; background: rgba(6,15,26,.55); z-index: 9500; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .ac-card {
+    width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column;
+    background: var(--card, #fff); color: var(--text, #1a2535); border-radius: 16px;
+    border: 1px solid var(--border, #d0dce8); box-shadow: 0 18px 50px rgba(6,15,26,.45); overflow: hidden;
+  }
+  .ac-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border, #d0dce8); }
+  .ac-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .ac-sub { font-size: 11.5px; color: var(--text2, #6b7f96); margin-top: 4px; font-weight: 700; }
+  .ac-body { padding: 12px 16px 6px; overflow-y: auto; }
+  .ac-grp { margin-bottom: 12px; }
+  .ac-grp-h { font-size: 11.5px; font-weight: 800; color: var(--accent, #1a7fa8); margin-bottom: 7px; }
+  .ac-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ac-grid .wide { grid-column: 1 / -1; }
+  .ac-f { border: 1.5px solid var(--border, #d0dce8); border-radius: 10px; padding: 6px 9px 7px; background: var(--input-bg, #fff); min-width: 0; }
+  .ac-f .mc-lbl { display: block; font-size: 10px; font-weight: 800; color: var(--text2, #6b7f96); margin-bottom: 3px; }
+  .ac-f .mc-inp { width: 100%; box-sizing: border-box; border: 0; background: transparent; color: var(--text, #1a2535); font-family: inherit; font-size: 13px; font-weight: 700; padding: 0; outline: none; }
+  .ac-f select { width: 100%; }
+  .ac-f .csel { width: 100% !important; }
+  .ac-f .csel > .csel-btn { border-radius: 7px; font-weight: 700; }
+  .ac-note { font-size: 11.5px; font-weight: 700; margin: 2px 0 8px; min-height: 16px; }
+  .ac-note.adds { color: #14663f; }
+  .ac-note.dup { color: #8a6d1f; }
+  [data-dark="1"] .ac-note.adds { color: #8fe0b4; }
+  [data-dark="1"] .ac-note.dup { color: #f0c060; }
+  .ac-foot { display: flex; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid var(--border, #d0dce8); }
+  .ac-foot .mc-btn { flex: 1 1 0; height: 42px; border-radius: 11px; font-size: 13px; font-weight: 800; }
+  .ac-foot .ok { background: var(--success, #1a8a5a); color: #fff; border: 1px solid transparent; }
+  .ac-foot .cancel { background: var(--input-bg, #fff); color: var(--text, #1a2535); border: 1.5px solid var(--border, #d0dce8); }
+  @media (max-width: 520px) { .ac-card { max-height: 92vh; } .ac-f { padding: 5px 8px 6px; } }
   .mc-ov { position:fixed; inset:0; z-index:9300; background:var(--bg); display:flex; flex-direction:column; direction:rtl; font-family:inherit; }
   .mc-body { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:9px 9px calc(64px + env(safe-area-inset-bottom, 0px)); }
   .mc-grp { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 9px 9px; margin-bottom:8px; box-shadow:var(--shadow); }
@@ -6954,10 +6998,11 @@ function _mcBarHTML() {
       '<button class="mc-btn back" id="mcBack">إغلاق</button>' +
     '</div>';
   }
-  return '<div class="mc-bar">' +
+  return '<div class="mc-bar mc-bar-case">' +
     (ed ? '<button class="mc-btn save" id="mcSave" disabled>حفظ التعديلات</button>' : '') +
     '<button class="mc-btn back" id="mcBack">رجوع</button>' +
     (ed ? '<button class="mc-btn danger-btn" id="mcDel">حذف الحالة</button>' : '') +
+    (ed ? '<button class="mc-btn add-culture" id="mcAddCulture" type="button">＋ إضافة مزرعة</button>' : '') +
   '</div>';
 }
 
@@ -6978,11 +7023,14 @@ function _mcRender() {
     var barEl = document.querySelector('.mc-bar');
     if (barEl) { barEl.classList.add('mc-bar-inline'); body.appendChild(barEl); }
   } else {
-    body.innerHTML = html;
+    body.innerHTML = _acStagedHTML() + html;
   }
   body.scrollTop = top;
   Array.prototype.slice.call(body.querySelectorAll('[data-pen]')).forEach(function (b) {
     b.onclick = function () { _mcToggle(b.getAttribute('data-pen')); };
+  });
+  Array.prototype.slice.call(body.querySelectorAll('[data-ac-remove]')).forEach(function (b) {
+    b.onclick = function () { _acRemoveStaged(); };
   });
   _mcSyncState();
   _mcBindEditing();
@@ -6997,7 +7045,7 @@ function _mcSyncState() {
     el.classList.toggle('chg', (st.orig[k] || '') !== (st.draft[k] || ''));
   });
   var s = document.getElementById('mcSave');
-  if (s) s.disabled = changed.length === 0;
+  if (s) s.disabled = (changed.length === 0 && !st.staged);
 }
 
 function _mcSet(k, v) {
@@ -7109,6 +7157,208 @@ function _mcAskHide() {
   if (el) { el.style.display = 'none'; el.classList.remove('strong'); }
   removeLayer('mcConfirm');
   if (window._mc) pushLayer('casePage', _mcGuard);
+}
+
+
+/* ══════════════════════════════════════════════════════════
+   إضافة مزرعة لحالة موجودة
+   بتتكتب في نفس additionalCultures اللي مسار رقم الملف المكرر بيكتب فيها
+   ══════════════════════════════════════════════════════════ */
+var AC_REQ = ['genus', 'species', 'resistance', 'sample', 'culture_date', 'result_date', 'resistant'];
+
+function _acKey(o) {
+  return [o.genus || '', o.species || '', o.resistance || '', o.sample || ''].join('|');
+}
+
+/* نفس قاعدة getExpandedCases: المزرعة بتزود صف إلا لو النمط محسوب بالفعل على الحالة،
+   ومزرعة الدم بتزود صف حتى لو النمط مكرر لو بعدت ١٥ يوم أو أكتر عن أول مزرعة دم */
+function _acWillAddRow(caseObj, val, existing) {
+  var seen = {};
+  seen[_acKey(caseObj)] = 1;
+  (existing || []).forEach(function (a) { seen[_acKey(a)] = 1; });
+  if (!seen[_acKey(val)]) return true;
+  if ((val.sample || '').toLowerCase() === 'blood' && val.culture_date) {
+    var dates = [];
+    if ((caseObj.sample || '').toLowerCase() === 'blood' && caseObj.culture_date) dates.push(caseObj.culture_date);
+    (existing || []).forEach(function (a) {
+      if ((a.sample || '').toLowerCase() === 'blood' && a.culture_date) dates.push(a.culture_date);
+    });
+    dates.sort();
+    if (dates.length) {
+      var gap = daysBetween(dates[0], val.culture_date);
+      if (gap !== null && gap >= 15) return true;
+    }
+  }
+  return false;
+}
+
+/* نفس فحص المسار القديم بالحرف: genus + species + sample + culture_date،
+   مقارنة صارمة مع مزرعة الحالة الأصلية ومع كل مزرعة مضافة عليها.
+   (منع تكرار نفس المزرعة — index.html عند fileNoDupContinue) */
+function _acIsDuplicate(caseObj, val, existing, staged) {
+  function same(a) {
+    return (a.genus || '') === (val.genus || '') &&
+           (a.species || '') === (val.species || '') &&
+           (a.sample || '') === (val.sample || '') &&
+           (a.culture_date || '') === (val.culture_date || '');
+  }
+  if (caseObj && same(caseObj)) return true;
+  if ((existing || []).some(same)) return true;
+  if (staged && same(staged)) return true;
+  return false;
+}
+
+function _acExisting(st) {
+  if (!st || !st.case) return [];
+  var p = getIsoProfile(currentYear, currentMonth, st.case.id);
+  return (p && p.additionalCultures) || [];
+}
+
+function _acFieldHTML(k, val) {
+  var f = AC_F[k], v = (val == null ? '' : String(val));
+  var inner;
+  if (f.t === 'sel') {
+    var opts = '<option value=""' + (v ? '' : ' selected') + '>-- اختر --</option>' +
+      _mcOpts(f, v).filter(function (o) { return o.v !== ''; }).map(function (o) {
+        return '<option value="' + _mcEsc(o.v) + '"' + (o.v === v ? ' selected' : '') + '>' + _mcEsc(o.t) + '</option>';
+      }).join('');
+    inner = '<select data-ac="' + k + '" style="width:100%">' + opts + '</select>';
+  } else if (f.t === 'date') {
+    inner = '<input class="mc-inp" data-ac="' + k + '" type="date" value="' + _mcEsc(v) + '">';
+  } else {
+    inner = '<div class="abx-field-wrap"><div class="abx-display" id="ac_disp_' + k + '" onclick="_acOpenAbx(\'' + k + '\')">' +
+              (v ? _mcEsc(v) : 'اضغط لاختيار المضادات...') + '</div>' +
+            '<input type="hidden" data-ac="' + k + '" id="ac_abx_' + k + '" value="' + _mcEsc(v) + '"></div>';
+  }
+  return '<div class="ac-f' + (f.wide ? ' wide' : '') + '"><span class="mc-lbl">' + f.label + '</span>' + inner + '</div>';
+}
+
+function _acOpenAbx(k) {
+  var inp = document.getElementById('ac_abx_' + k);
+  if (!inp) return;
+  window._abxExternalField = inp;
+  openAbxPicker(k);
+}
+
+function _acRead() {
+  var ov = document.getElementById('acOv');
+  var out = {};
+  if (!ov) return out;
+  Object.keys(AC_F).forEach(function (k) {
+    var el = ov.querySelector('[data-ac="' + k + '"]');
+    out[k] = el ? String(el.value || '').trim() : '';
+  });
+  return out;
+}
+
+function _acNote() {
+  var st = window._mc, el = document.getElementById('acNote');
+  if (!st || !el || !st.case) return;
+  var v = _acRead();
+  if (!v.genus && !v.sample) { el.textContent = ''; el.className = 'ac-note'; return; }
+  /* لو موافق هيرفضها كمكررة، السطر بيقول كده بدل ما يوعد بصف مش هيتضاف */
+  if (_acIsDuplicate(st.case, v, _acExisting(st), st.staged)) {
+    el.textContent = '⚠️ هذه المزرعة مسجلة بالفعل لهذه الحالة';
+    el.className = 'ac-note dup';
+    return;
+  }
+  var adds = _acWillAddRow(st.case, v, _acExisting(st));
+  el.textContent = adds ? '➕ المزرعة دي هتزود عدد الحالات بواحد' : '♻️ نمط مكرر على نفس الحالة — العدد مش هيتغير';
+  el.className = 'ac-note ' + (adds ? 'adds' : 'dup');
+}
+
+function _acOpen() {
+  var st = window._mc;
+  if (!st || st.ro || st.kind !== 'case' || !st.case) return;
+  if (document.getElementById('acOv')) return;
+  var c = st.case;
+  var groups = AC_GROUPS.map(function (g) {
+    return '<div class="ac-grp"><div class="ac-grp-h">' + g.h + '</div><div class="ac-grid">' +
+      g.f.map(function (k) { return _acFieldHTML(k, ''); }).join('') + '</div></div>';
+  }).join('');
+  var ov = document.createElement('div');
+  ov.className = 'ac-ov';
+  ov.id = 'acOv';
+  ov.innerHTML = '<div class="ac-card">' +
+      '<div class="ac-head"><div class="ac-title">🧫 إضافة مزرعة للحالة</div>' +
+        '<div class="ac-sub">' + _mcEsc(c.name || '') + ' · رقم الملف ' + _mcEsc(c.file_no || '') +
+        (c.dept ? ' · ' + _mcEsc(c.dept) : '') + '</div></div>' +
+      '<div class="ac-body">' + groups + '<div class="ac-note" id="acNote"></div></div>' +
+      '<div class="ac-foot">' +
+        '<button class="mc-btn ok" id="acOk" type="button">موافق</button>' +
+        '<button class="mc-btn cancel" id="acCancel" type="button">إلغاء</button>' +
+      '</div></div>';
+  document.body.appendChild(ov);
+  pushLayer('addCulture', function () { _acClose(); });
+  try { Array.prototype.slice.call(ov.querySelectorAll('select')).forEach(_cselEnhance); } catch (e) {}
+  ov.querySelector('#acCancel').onclick = function () { _acClose(); };
+  ov.querySelector('#acOk').onclick = function () { _acConfirm(); };
+  ov.addEventListener('input', _acNote);
+  ov.addEventListener('change', _acNote);
+  ov.addEventListener('click', _acNote);
+  _acNote();
+}
+
+function _acClose() {
+  var ov = document.getElementById('acOv');
+  if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+  removeLayer('addCulture');
+  window._abxExternalField = null;
+  try { _cselClose(); } catch (e) {}
+}
+
+function _acConfirm() {
+  var st = window._mc;
+  if (!st) return;
+  var v = _acRead();
+  var miss = AC_REQ.filter(function (k) { return !v[k]; });
+  if (miss.length) {
+    toast('⚠️ لازم تكمل: ' + miss.map(function (k) { return AC_F[k].label; }).join('، '));
+    return;
+  }
+  /* نفس تحذير المسار القديم، بنفس النص وبنفس المفتاح */
+  if (_acIsDuplicate(st.case, v, _acExisting(st), st.staged)) {
+    toast('⚠️ هذه المزرعة مسجلة بالفعل لهذه الحالة');
+    return;
+  }
+  st.staged = {
+    id: Date.now(),
+    genus: v.genus, species: v.species, resistance: v.resistance,
+    culture_date: v.culture_date, result_date: v.result_date, sample: v.sample,
+    resistant: v.resistant, sensitive: v.sensitive, intermediate: v.intermediate,
+    addedAt: Date.now()
+  };
+  _acClose();
+  _mcRender();
+  toast('✅ المزرعة جاهزة — اضغط حفظ التعديلات');
+}
+
+function _acStagedHTML() {
+  var st = window._mc;
+  if (!st || !st.staged) return '';
+  var s = st.staged;
+  var bits = [s.genus, s.species, s.resistance, s.sample, s.culture_date].filter(Boolean).join(' · ');
+  return '<div class="ac-chip"><span>🧫</span><span>مزرعة مضافة: ' + _mcEsc(bits) + '</span>' +
+    '<button class="ac-chip-x" data-ac-remove="1" type="button">✕</button></div>';
+}
+
+function _acRemoveStaged() {
+  var st = window._mc;
+  if (!st) return;
+  st.staged = null;
+  _mcRender();
+}
+
+/* بتتكتب في نفس مصفوفة additionalCultures على بروفايل العزل — مفيش مخزن تاني */
+function _acCommitStaged(st, c) {
+  if (!st || !st.staged || !c) return;
+  var profiles = getIsoProfiles(currentYear, currentMonth);
+  var op = profiles[c.id] || { visits: [] };
+  if (!op.additionalCultures) op.additionalCultures = [];
+  op.additionalCultures.push(st.staged);
+  profiles[c.id] = op;
+  saveIsoProfiles(currentYear, currentMonth, profiles);
+  st.staged = null;
 }
 
 function _mcRequestClose() {
@@ -7232,7 +7482,7 @@ function _mcSave() {
   var st = window._mc;
   if (!st || st.ro) return;
   var changed = _mcChanged();
-  if (!changed.length) return;
+  if (!changed.length && !st.staged) return;
 
   // ── المزرعة الإضافية: نفس دالة الحفظ القديمة، بالقيم الجديدة ──
   if (st.kind === 'culture') {
@@ -7275,6 +7525,16 @@ function _mcSave() {
     return;
   }
 
+  if (!changed.length) {
+    /* مفيش تعديل على الحالة نفسها — المزرعة بس */
+    _acCommitStaged(st, c);
+    _mcClose();
+    try { refreshCaseList(); } catch (e) {}
+    try { showMonthSummary(); } catch (e) {}
+    toast('✅ تمت إضافة المزرعة للحالة');
+    return;
+  }
+
   _mcWriteForm();
   window._editingCaseId = c.id;
 
@@ -7293,6 +7553,8 @@ function _mcSave() {
     toast(warn || '⚠️ التعديل ما اتحفظش — جرّب تاني');
     return;
   }
+
+  if (st.staged) _acCommitStaged(st, c);
 
   var names2 = [];
   changed.forEach(function (k) {
@@ -7338,6 +7600,8 @@ function _mcOpenPage(st) {
   if (save) save.onclick = _mcSave;
   var del = ov.querySelector('#mcDel');
   if (del) del.onclick = _mcDelete;
+  var addC = ov.querySelector('#mcAddCulture');
+  if (addC) addC.onclick = _acOpen;
   _mcRender();
   pushLayer('casePage', _mcGuard);
 }
