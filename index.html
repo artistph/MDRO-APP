@@ -4766,6 +4766,12 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 #tab-report table.rep-t td { padding:6px 8px; border-bottom:1px solid var(--border); color: var(--text); }
 #tab-report table.rep-t tr:nth-child(even) td { background: var(--row-even); }
 #tab-report table.rep-t tr.tot td { font-weight:800; background: var(--row-extra); }
+#tab-report table.rep-t th { border-bottom:1px solid var(--border); }
+#tab-report table.rep-t th, #tab-report table.rep-t td { border-inline-end:1px solid var(--border); }
+#tab-report table.rep-t th:last-child, #tab-report table.rep-t td:last-child { border-inline-end:none; }
+#tab-report table.rep-t th { border-inline-end-color: rgba(255,255,255,.16); }
+#tab-report table.rep-t th.num { text-align:center; }
+#tab-report table.rep-t td:first-child { text-align:right; }
 #tab-report .num { font-variant-numeric: tabular-nums; text-align:center; }
 #tab-report .chip { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; }
 #tab-report .chip.bad { background:#fdecea; color:#a3271b; }
