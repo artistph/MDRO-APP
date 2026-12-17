@@ -1258,6 +1258,11 @@ header { padding: 17px 14px; }
     font-size: 13px;
   }
   .iso-info-row:last-child { border-bottom: none; }
+  /* 💊 المضادات داخل بروفايل المريض: صفوف قراءة فقط، نفس صفوف البطاقة */
+  .iso-info-row.iso-abx-row { align-items:flex-start; }
+  .iso-info-row.iso-abx-row .value { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-start; font-weight:700; }
+  .iso-abx-chip { font-size:11px; font-weight:700; color:var(--text); background:var(--row-even); border:1px solid var(--border); border-radius:999px; padding:2px 9px; white-space:nowrap; }
+  .iso-abx-none { color:var(--text2); font-weight:700; }
   .iso-info-row .label { color: var(--text2); }
   .iso-info-row .value { font-weight: 700; color: var(--text); }
 
@@ -8971,6 +8976,18 @@ function openIsoPatient(caseId) {
   document.getElementById('isoPatientOverlay').style.display = 'block';
 }
 
+/* صفوف المضادات للقراءة فقط: المقاومة / الحساسة / المتوسطة — تُقرأ من بيانات المزرعة نفسها */
+function _isoAbxRows(cu) {
+  var rows = [['المقاومة', cu.resistant], ['الحساسة', cu.sensitive], ['المتوسطة', cu.intermediate]];
+  return rows.map(function (r) {
+    var items = String(r[1] || '').split(' - ').map(function (x) { return x.trim(); }).filter(Boolean);
+    var body = items.length
+      ? items.map(function (d) { return '<span class="iso-abx-chip">' + d + '</span>'; }).join('')
+      : '<span class="iso-abx-none">—</span>';
+    return '<div class="iso-info-row iso-abx-row"><span class="label">' + r[0] + '</span><span class="value">' + body + '</span></div>';
+  }).join('');
+}
+
 function renderIsoPatient(c) {
   const profile = getIsoProfile(currentYear, currentMonth, c.id) || { visits: [] };
   const visits = profile.visits || [];
@@ -9042,6 +9059,7 @@ function renderIsoPatient(c) {
       <div class="iso-info-row"><span class="label">تاريخ الدخول</span><span class="value">${c.admit_date || '—'}</span></div>
       <div class="iso-info-row"><span class="label">تاريخ أخذ المزرعة</span><span class="value">${c.culture_date || '—'}</span></div>
       <div class="iso-info-row"><span class="label">تاريخ ظهور النتيجة</span><span class="value">${c.result_date || '—'}</span></div>
+      ${_isoAbxRows(c)}
       ${c.devices ? `<div class="iso-info-row"><span class="label">الأجهزة</span><span class="value">${c.devices}</span></div>` : ''}
       ${c.risk ? `<div class="iso-info-row"><span class="label">عوامل الخطر</span><span class="value">${c.risk}</span></div>` : ''}
     </div>
@@ -9074,6 +9092,7 @@ function renderIsoPatient(c) {
             <div class="iso-info-row"><span class="label">نوع العينة</span><span class="value">${r.sample || '—'}</span></div>
             <div class="iso-info-row"><span class="label">تاريخ أخذ المزرعة</span><span class="value">${r.culture_date || '—'}</span></div>
             <div class="iso-info-row"><span class="label">تاريخ ظهور النتيجة</span><span class="value">${r.result_date || '—'}</span></div>
+            ${_isoAbxRows(r)}
             ${isEditor() ? `
             <div style="display:flex;gap:6px;margin-top:8px">
               <button onclick="editAdditionalCulture(${r._srcId}, ${r._srcIdx})" style="flex:1;padding:5px;background:var(--accent,#1a7fa8);color:#fff;border:none;border-radius:6px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer">✏️ تعديل</button>
