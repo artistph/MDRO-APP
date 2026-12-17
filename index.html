@@ -10359,7 +10359,6 @@ function _repSheetCard(cfg) {
       '</div>' +
     '</div>' +
     '<div class="paper-body">' + table + cards +
-      '<div class="paper-mark">بيانات الشهر الفعلي — تُطابق الملف المصدَّر حرفًا بحرف</div>' +
     '</div>' +
   '</div>';
 }
@@ -10484,14 +10483,13 @@ function _repRegisterCard(cfg, data) {
       '<span class="badge-att">' + _repEsc(cfg.badge) + '</span>' +
       '<div><div class="paper-title">' + _repEsc(data.title || '') + '</div>' +
       '<div class="paper-sub">' + _repEsc(data.subtitle || '') + ' · ' + _repArCount(cols.length, REP_FORMS.col) + '، ' + _repArCount(rows.length, REP_FORMS.row) +
-        ' — اضغط الصف لفتح كل الحقول. الطباعة والتصدير يحملان الشيت كاملًا كما هو.</div></div>' +
+        ' — اضغط الصف لعرض كل الحقول.</div></div>' +
       '<div class="paper-tools">' +
         '<button class="tool-btn pri" onclick="repExport(\'' + cfg.key + '\',\'pdf\')">طباعة</button>' +
         '<button class="tool-btn opt" onclick="repExport(\'' + cfg.key + '\',\'excel\')">تصدير Excel</button>' +
       '</div>' +
     '</div>' +
     '<div class="paper-body">' + table + cards +
-      '<div class="paper-mark">كل حقول الشيت موجودة: المختصر في الصف، والباقي في اللوحة التي تُفتح.</div>' +
     '</div>' +
   '</div>';
 }
@@ -10543,42 +10541,39 @@ function renderReports() {
 
   /* ── الطبقة الثانية ── */
   var h = '';
-  h += '<div class="rep-head"><div class="rep-kicker">الطبقة الثانية</div>' +
-       '<h2>ما لا يستطيع الورق فعله</h2>' +
-       '<p>تحليل داخلي محسوب من بيانات الشهر نفسها — ' + _repEsc(MONTHS[currentMonth]) + ' ' + currentYear +
-       ' — وليس جزءًا من ورق الهيئة المُرسَل. ولا يُطبع هنا أي رقم بصفر بالمئة: كل نسبة مقامها صفر تُكتب «غير محسوب».</p></div>';
+  h += '<div class="rep-head"><h2>تحليل بيانات الشهر</h2></div>';
 
   /* الأنتيبيوجرام */
   h += '<div class="card" style="margin-bottom:12px">' +
-       '<div class="card-title"><span class="icon">💊</span> الأنتيبيوجرام التراكمي — نسبة الحساسية</div>' +
-       '<div class="rep-note">من قوائم الحساسية المسجَّلة لكل حالة. ولا يظهر المضاد إلا إذا بلغ عدد العينات المسجَّلة له ' + REP_MIN_N + ' عينة أو أكثر، والرقم المجاور له هو عدد العينات.</div>';
+       '<div class="card-title"><span class="icon">💊</span> نسبة الحساسية لكل مضاد — حسب الميكروب</div>' +
+       '<div class="rep-note">المضادات التي لها ' + REP_MIN_N + ' عينات أو أكثر. الرقم المجاور عدد العينات.</div>';
   if (!orgs.length) {
     h += '<div class="abx-empty">لا توجد عزلات مسجَّلة في هذا الشهر.</div>';
   } else {
     h += '<div class="abx-org">' + orgs.map(function (o) {
       var cls = o.org === sel ? ' class="on"' : '';
-      var lab = o.org + ' (' + o.n + ')' + (o.n < REP_MIN_N ? ' — عدد قليل' : '');
+      var lab = o.org + ' (' + o.n + ')';
       return '<button' + cls + ' onclick="window._repOrg=' + JSON.stringify(o.org).replace(/"/g, '&quot;') + ';renderReports()">' + _repEsc(lab) + '</button>';
     }).join('') + '</div>';
 
     var cur = orgs.filter(function (o) { return o.org === sel; })[0] || orgs[0];
     if (cur.n < REP_MIN_N || !cur.drugs.length) {
-      h += '<div class="abx-empty">عدد عزلات ' + _repEsc(cur.org) + ' ' + cur.n + ' فقط، وهو أقل من ' + REP_MIN_N +
-           ' — فلا تُعرض نسبة حساسية، لأن النسبة على هذا العدد لا تعبّر عن شيء.</div>';
+      h += '<div class="abx-empty">عدد عزلات ' + _repEsc(cur.org) + ': ' + cur.n + '، وهو أقل من ' + REP_MIN_N +
+           ' — لا تُعرض نسبة.</div>';
     } else {
       h += '<div class="abx-flex"><div><table class="abx"><thead><tr><th style="width:38%">المضاد</th><th>نسبة الحساسية</th><th style="width:46px">n</th></tr></thead><tbody>' +
         cur.drugs.map(function (d) {
           return '<tr><td>' + _repEsc(d.d) + '</td><td><div class="abx-cell"><span class="abx-pct">' + d.pct + '%</span>' +
             '<span class="abx-bar"><i style="width:' + d.pct + '%"></i></span></div></td><td class="abx-n">' + d.n + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<div class="abx-read"><h4>قراءة الأرقام</h4><ul>' +
-          '<li>أعلى نسبة مسجَّلة: <b>' + _repEsc(cur.drugs[0].d) + ' (' + cur.drugs[0].pct + '%)</b>، وأقلها: <b>' +
-            _repEsc(cur.drugs[cur.drugs.length - 1].d) + ' (' + cur.drugs[cur.drugs.length - 1].pct + '%)</b> — والرقم يصف ما جرى تسجيله فقط، وليس توصية علاجية.</li>' +
-          '<li>الرقم مبني على <b>' + _repArCount(cur.n, REP_FORMS.iso) + '</b> من ' + _repEsc(cur.org) + '، والمضادات التي لم تبلغ ' + REP_MIN_N + ' عينة لا تظهر.</li>' +
-          '<li>لا يفرّق التطبيق بين «لم يُجرَ» و«لم يُسجَّل»، فالمقام هو العينات المسجَّلة فقط.</li>' +
+        '<div class="abx-read"><h4>ملاحظات على الأرقام</h4><ul>' +
+          '<li>أعلى نسبة: <b>' + _repEsc(cur.drugs[0].d) + ' (' + cur.drugs[0].pct + '%)</b>. أقل نسبة: <b>' +
+            _repEsc(cur.drugs[cur.drugs.length - 1].d) + ' (' + cur.drugs[cur.drugs.length - 1].pct + '%)</b>.</li>' +
+          '<li>عدد العزلات: <b>' + _repArCount(cur.n, REP_FORMS.iso) + '</b> من ' + _repEsc(cur.org) + '. المضادات التي لم تبلغ ' + REP_MIN_N + ' عينة لا تظهر.</li>' +
+          '<li>المقام: العينات المسجَّلة فقط.</li>' +
         '</ul></div></div>';
     }
-    h += '<div class="abx-caveat">هذا تجميع للحقول المسجَّلة في ملفات الحالات، وليس أنتيبيوجرامًا معتمدًا ولا دليلًا علاجيًا. وقبل التعامل معه كأنتيبيوجرام، يجب الاتفاق مع معمل المستشفى على تعريف العزلة الواحدة، وعلى كيفية إزالة التكرارات، وعلى الفرق بين «لم يُجرَ» و«لم يُسجَّل»، وعلى ما إذا كانت الحالات المسجَّلة تمثّل المستشفى.</div>';
+    h += '<div class="abx-caveat">تجميع للحقول المسجَّلة، وليس أنتيبيوجرامًا معتمدًا.</div>';
   }
   h += '</div>';
 
@@ -10608,10 +10603,9 @@ function renderReports() {
         (haiTot.hai + haiTot.com > 0 ? Math.round(haiTot.hai / (haiTot.hai + haiTot.com) * 100) + '%' : 'غير محسوب') +
         '</td><td class="num">' + (haiTot.hai + haiTot.com) + '</td></tr></tbody></table>'
         : '<div class="abx-empty">لا توجد حالات مسجَّلة في هذا الشهر.</div>') +
-      '<div class="rep-note" style="margin:9px 0 0">هذا هو التقسيم المسجَّل لكل قسم كما هو. وتصنيف «مكتسب من المستشفى» ناتج عن أن مزرعة الحالة بعد ثلاثة أيام أو أكثر من الدخول — والجدول يعرض التصنيف الموجود في الملف، ولا يستنتج سببًا ولا أولوية من الأرقام.</div>' +
     '</div>' +
     '<div class="card"><div class="card-title"><span class="icon">📈</span> المعدل لكل ١٠٠٠ يوم إقامة</div>' +
-      '<div class="rep-note">البسط هو عدد العينات المكتسبة من المستشفى، والمقام هو أيام الإقامة المسجَّلة للشهر.</div>' +
+      '<div class="rep-note">عينات مكتسبة ÷ أيام إقامة × ١٠٠٠.</div>' +
       (rates.length ? '<table class="rep-t"><thead><tr><th>الشهر</th><th class="num">المعدل</th><th class="num">عينات / أيام</th></tr></thead><tbody>' + rateRows + '</tbody></table>'
         : '<div class="abx-empty">لا توجد بيانات في هذا العام.</div>') +
       (deptRows ? '<div style="margin-top:12px"><table class="rep-t"><thead><tr><th>القسم (أعلى ٤)</th><th class="num">المعدل</th><th class="num">أيام الإقامة</th></tr></thead><tbody>' + deptRows + '</tbody></table></div>' : '') +
@@ -10620,30 +10614,27 @@ function renderReports() {
   /* فحص الحقول الناقصة */
   function chip(n, kind) { return n > 0 ? '<span class="chip ' + kind + '">' + (kind === 'bad' ? 'ناقص' : 'راجع') + '</span>' : '<span class="chip ok">مكتمل</span>'; }
   h += '<div class="card" style="margin-bottom:18px">' +
-    '<div class="card-title"><span class="icon">🔎</span> فحص الحقول الناقصة قبل الطباعة</div>' +
-    '<div class="rep-note">هذا فحص للحقول الناقصة في بيانات الشهر — وليس إذنًا بالإرسال ولا شهادة بأن الورق جاهز. والورق المُرسَل هو الموجود في الطبقة الأولى كما هو، وهذا الفحص يلفت النظر فقط إلى المواضع التي تحتاج إلى ضبط قبل الطباعة.</div>' +
+    '<div class="card-title"><span class="icon">🔎</span> الحقول الناقصة في بيانات الشهر</div>' +
     '<div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">أقسام بدون أيام إقامة<small>لا يُحسب لها المعدل، وتظهر «غير محسوب» وليس صفرًا' +
-        (miss.noDays.length ? ' — ' + _repEsc(miss.noDays.slice(0, 6).join('، ')) : '') + '</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">أقسام بدون أيام إقامة' +
+        (miss.noDays.length ? '<small>' + _repEsc(miss.noDays.slice(0, 6).join('، ')) + '</small>' : '') + '</div>' +
         '<div class="rdy-n">' + miss.noDays.length + '</div>' + chip(miss.noDays.length, 'bad') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون ملف عزل<small>غير داخلة في معدل الالتزام</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون ملف عزل</div>' +
         '<div class="rdy-n">' + miss.noProfile.length + '</div>' + chip(miss.noProfile.length, 'bad') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون زيارات مسجَّلة<small>الالتزام يُحسب على الزيارات فقط</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات معزولة بدون زيارات مسجَّلة</div>' +
         '<div class="rdy-n">' + miss.noVisits.length + '</div>' + chip(miss.noVisits.length, 'warn') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات فيها species «غير محدد»<small>تظهر في الأنتيبيوجرام تحت «غير محدد»</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات فيها species «غير محدد»</div>' +
         '<div class="rdy-n">' + miss.noSpecies.length + '</div>' + chip(miss.noSpecies.length, 'warn') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات تاريخ نتيجتها خارج الشهر<small>غير داخلة في عدّ الشهر</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات تاريخ نتيجتها خارج الشهر</div>' +
         '<div class="rdy-n">' + miss.outMonth.length + '</div>' + chip(miss.outMonth.length, 'warn') + '</div>' +
-      '<div class="rdy-row"><div class="rdy-lbl">حالات مكتملة البيانات<small>جاهزة للتصدير كما هي — من ' + _repArCount(miss.total, REP_FORMS.cas) + '</small></div>' +
+      '<div class="rdy-row"><div class="rdy-lbl">حالات مكتملة البيانات<small>من ' + _repArCount(miss.total, REP_FORMS.cas) + '</small></div>' +
         '<div class="rdy-n">' + miss.complete + '</div><span class="chip ok">مكتمل</span></div>' +
     '</div>' +
-    '<div class="rdy-foot">المعدلات المرتبطة بأجهزة (CLABSI / CAUTI / VAP) غير موجودة في التقرير لأن التطبيق لا يسجّل أيام الأجهزة — ولن نضع خانة فارغة.</div>' +
+    '<div class="rdy-foot">لا تُسجَّل أيام الأجهزة، فلا معدلات CLABSI / CAUTI / VAP.</div>' +
   '</div>';
 
   /* ── الطبقة الأولى ── */
-  h += '<div class="rep-head"><div class="rep-kicker gold">الطبقة الأولى</div>' +
-       '<h2>ورق الهيئة — جاهز للطباعة والتصدير</h2>' +
-       '<p>الملفات الأربعة كما هي، كاملة، دون حذف أي حقل أو استبدال أي رقم بملخّص. وعلى الهاتف يُفتح السجل والجداول صفًّا صفًّا بدلًا من التمرير الجانبي.</p></div>' +
+  h += '<div class="rep-head"><h2>ورق الهيئة</h2></div>' +
        '<div class="pack">' + REP_SHEETS.map(_repSheetCard).join('') + '</div>';
 
   root.innerHTML = h;
