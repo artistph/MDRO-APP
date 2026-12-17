@@ -3881,7 +3881,14 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   .ac-foot .cancel { background: var(--input-bg, #fff); color: var(--text, #1a2535); border: 1.5px solid var(--border, #d0dce8); }
   @media (max-width: 520px) { .ac-card { max-height: 92vh; } .ac-f { padding: 5px 8px 6px; } }
   .mc-ov { position:fixed; inset:0; z-index:9300; background:var(--bg); display:flex; flex-direction:column; direction:rtl; font-family:inherit; }
-  .mc-body { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:9px 9px calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .mc-body {
+    flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    /* المسافة السفلية = ارتفاع الشريط + المسافة بين البطاقات + ما يقع أسفل الشريط، وكلها مقاسة لا ثابتة */
+    padding:9px 9px calc(var(--mc-bar-h, 58px) + var(--mc-card-gap, 8px) + var(--mc-body-overhang, 0px) + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(var(--mc-bar-h, 58px) + var(--mc-card-gap, 8px) + var(--mc-body-overhang, 0px) + env(safe-area-inset-bottom, 0px));
+  }
+  /* آخر بطاقة: مسافتها السفلية هي نفس مسافة ما بين البطاقات، فتُترك للمسافة المحسوبة */
+  .mc-body .mc-grp:last-child { margin-bottom:0; }
   .mc-grp { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 9px 9px; margin-bottom:8px; box-shadow:var(--shadow); }
   .mc-grp-h { display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; color:var(--text); margin:1px 2px 7px; }
   .mc-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
@@ -3919,7 +3926,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     box-shadow:0 2px 8px rgba(15,42,74,.10);
     justify-content:center; gap:10px;
   }
-  .mc-body.has-inline-bar { padding-bottom:14px; }
+  .mc-body.has-inline-bar { padding-bottom:14px; scroll-padding-bottom:8px; }
   .mc-btn { flex:none; height:34px; border-radius:9px; font-family:inherit; font-size:12.5px; font-weight:800; cursor:pointer; padding:0 13px; border:1px solid transparent; transition:background .15s ease, transform .1s ease; }
   .mc-btn:active { transform:scale(.97); }
   /* التلاتة بنفس المقاس في الشريط */
@@ -7566,6 +7573,33 @@ function _mcSave() {
 }
 
 // هيكل الصفحة: نفس الشكل للحالتين
+/* كل أرقام المسافة السفلية تُقاس من التخطيط نفسه: ارتفاع الشريط، المسافة بين البطاقات،
+   وما يقع بين أسفل حاوية الفورم وأعلى الشريط. فتتبع أي تغيير في الشريط أو في البطاقات */
+function _mcSyncBarSpace() {
+  var bar = document.querySelector('.mc-ov .mc-bar:not(.mc-bar-inline)');
+  var body = document.getElementById('mcBody');
+  if (!bar || !body) return;
+  var br = bar.getBoundingClientRect();
+  var h = Math.round(br.height);
+  var root = document.documentElement.style;
+  if (h > 0) root.setProperty('--mc-bar-h', h + 'px');
+  var cards = body.querySelectorAll('.mc-grp');
+  var gap = 0;
+  if (cards.length > 1) {
+    gap = Math.round(cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom);
+  }
+  if (gap > 0) root.setProperty('--mc-card-gap', gap + 'px');
+  var bcs = getComputedStyle(body);
+  var contentBottom = body.getBoundingClientRect().bottom - (parseFloat(bcs.borderBottomWidth) || 0);
+  var overhang = Math.round(contentBottom - br.top - h);
+  if (overhang > 0) root.setProperty('--mc-body-overhang', overhang + 'px');
+  else root.removeProperty('--mc-body-overhang');
+}
+window.addEventListener('resize', function () { try { _mcSyncBarSpace(); } catch (e) {} });
+if (window.visualViewport) {
+  try { window.visualViewport.addEventListener('resize', function () { try { _mcSyncBarSpace(); } catch (e) {} }); } catch (e) {}
+}
+
 function _mcOpenPage(st) {
   if (window._mc) _mcClose();
   window._mc = st;
@@ -7603,6 +7637,9 @@ function _mcOpenPage(st) {
   var addC = ov.querySelector('#mcAddCulture');
   if (addC) addC.onclick = _acOpen;
   _mcRender();
+  _mcSyncBarSpace();
+  /* بعد الرسم: إعادة قياس الشريط مرة أخرى بعد استقرار التخطيط */
+  try { requestAnimationFrame(function () { _mcSyncBarSpace(); }); } catch (e) {}
   pushLayer('casePage', _mcGuard);
 }
 
