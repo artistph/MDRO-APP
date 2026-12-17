@@ -4772,6 +4772,18 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 #tab-report table.rep-t th { border-inline-end-color: rgba(255,255,255,.16); }
 #tab-report table.rep-t th.num { text-align:center; }
 #tab-report table.rep-t td:first-child { text-align:right; }
+/* نفس الشبكة على جداول التقارير الباقية: فاصل رأسي + خط تحت الرأس */
+#tab-report table.abx th, #tab-report table.abx td,
+#tab-report table.sheet th, #tab-report table.sheet td,
+#tab-report table.reg2 th, #tab-report table.reg2 td { border-inline-end:1px solid var(--border); }
+#tab-report table.abx th:last-child, #tab-report table.abx td:last-child,
+#tab-report table.sheet th:last-child, #tab-report table.sheet td:last-child,
+#tab-report table.reg2 th:last-child, #tab-report table.reg2 td:last-child { border-inline-end:none; }
+#tab-report table.abx th, #tab-report table.sheet th, #tab-report table.reg2 th {
+  border-bottom:1px solid var(--border); border-inline-end-color: rgba(255,255,255,.16); }
+/* استمارة (3) وغيرها: عمود المسلسل/اليوم عمود ضيق، وباقي الأعمدة في النص */
+#tab-report table.sheet th:first-child, #tab-report table.sheet td:first-child { width:56px; }
+#tab-report table.reg2 tr.reg2-det > td { border-inline-end:none; }
 #tab-report .num { font-variant-numeric: tabular-nums; text-align:center; }
 #tab-report .chip { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; }
 #tab-report .chip.bad { background:#fdecea; color:#a3271b; }
@@ -4882,6 +4894,16 @@ main:has(#tab-report.active) { max-width: 1400px; }
   #tab-report .det-cols { grid-template-columns:1fr 1fr; }
   #tab-report .det-lists { grid-template-columns:1fr; }
 }
+
+/* ── محاذاة موحّدة: كل عنوان وكل خلية في وسط عموده، في جداول التقارير كلها ── */
+#tab-report table.rep-t th, #tab-report table.rep-t td,
+#tab-report table.abx th, #tab-report table.abx td,
+#tab-report table.sheet th, #tab-report table.sheet td,
+#tab-report table.reg2 th, #tab-report table.reg2 td { text-align:center; }
+#tab-report table.rep-t th:first-child, #tab-report table.rep-t td:first-child,
+#tab-report table.abx th:first-child, #tab-report table.abx td:first-child,
+#tab-report table.sheet th:first-child, #tab-report table.sheet td:first-child,
+#tab-report table.reg2 th:first-child, #tab-report table.reg2 td:first-child { text-align:center; }
 
 </style>
 
