@@ -46,6 +46,10 @@
 <link rel="apple-touch-startup-image" href="splash/splash-834x1194@2x-landscape.png" media="(device-width: 1194px) and (device-height: 834px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <link rel="apple-touch-startup-image" href="splash/splash-1024x1366@2x-portrait.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="splash/splash-1024x1366@2x-landscape.png" media="(device-width: 1366px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/splash-744x1133@2x-portrait.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-744x1133@2x-landscape.png" media="(device-width: 1133px) and (device-height: 744px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="splash/splash-1032x1376@2x-portrait.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1032x1376@2x-landscape.png" media="(device-width: 1376px) and (device-height: 1032px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <link rel="icon" href="logo.png" type="image/png">
 <title>MDRO – مستشفى المطرية التعليمي</title>
 <!-- EmailJS SDK -->
@@ -192,6 +196,28 @@
   [data-dark="1"] [style*="color:#6b7f96"] { color: #7a9ab5 !important; }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
+
+  /* ── شاشة البداية: الأيقونة والاسم في نص الشاشة، وسطر الملكية والنقط تحتهما ──
+     أول فريم منها مطابق لشاشة إقلاع النظام في نفس المكان ونفس الحجم */
+  #appSplash{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;
+    background:#0f2a4a;transition:opacity .26s ease;font-family:'Cairo',sans-serif}
+  #appSplash .sp-main{position:relative;display:flex;flex-direction:column;align-items:center}
+  #appSplash .sp-ic{width:120px;height:120px;border-radius:26px;overflow:hidden;
+    border:3px solid rgba(255,255,255,.16);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  #appSplash .sp-ic img{width:100%;height:100%;object-fit:cover;display:block}
+  #appSplash .sp-nm{color:#fff;font-size:22px;font-weight:900;letter-spacing:3px;line-height:1.4; line-height:1.4; margin-top:18px }
+  #appSplash .sp-extra{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:9px;
+    display:flex;flex-direction:column;align-items:center;opacity:0;animation:spFade .4s ease .1s forwards}
+  #appSplash .sp-cr{color:rgba(255,255,255,.72);font-size:10px;font-weight:600;white-space:nowrap}
+  #appSplash .sp-cr b{color:#e8b84b;font-weight:800}
+  #appSplash .sp-dt{display:flex;gap:5px;margin-top:12px}
+  #appSplash .sp-dt i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.75);display:block;
+    animation:spDot 1.05s ease-in-out infinite}
+  #appSplash .sp-dt i:nth-child(2){animation-delay:.15s}
+  #appSplash .sp-dt i:nth-child(3){animation-delay:.3s}
+  @keyframes spFade{to{opacity:1}}
+  @keyframes spDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
 
   /* خلفية الصفحة من أول لحظة = لون شاشة الإقلاع، عشان مفيش وميض أبيض قبل شاشة الدخول */
   html { background: #0f2a4a; }
@@ -4353,7 +4379,31 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 </head>
 <body>
 
-
+<!-- شاشة البداية: أول فريم مطابق لشاشة إقلاع النظام، والنقط بتتحرك كأنها تحميل -->
+<div id="appSplash" aria-hidden="true">
+  <div class="sp-main">
+    <div class="sp-ic"><img src="logo.png" alt=""></div>
+    <div class="sp-nm">MDRO</div>
+    <div class="sp-extra">
+      <div class="sp-cr">Powered by <b>Ph Ahmed Elsayed</b></div>
+      <div class="sp-dt"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</div>
+<script>
+/* الإخفاء: أول ما أول شاشة تبقى جاهزة، بحد أدنى ثانية عشان مفيش رفة، وسقف ٣ ثواني */
+(function(){
+  var sp=document.getElementById('appSplash'); if(!sp) return;
+  var t0=performance.now(), MIN=1000, MAX=3000, done=false;
+  function hide(){
+    if(done) return; done=true;
+    var wait=Math.max(0, MIN-(performance.now()-t0));
+    setTimeout(function(){ sp.style.opacity='0'; setTimeout(function(){ sp.style.display='none'; }, 260); }, wait);
+  }
+  window.__hideAppSplash=hide;
+  setTimeout(hide, MAX);
+})();
+</script>
 
 <header>
   <div class="header-inner">
@@ -14725,7 +14775,9 @@ function applyLanguage(lang) {
 
 // Run session check on load
 document.addEventListener('DOMContentLoaded', () => {
-  checkSession();
+  try { checkSession().then(function(){ if(window.__hideAppSplash) window.__hideAppSplash(); })
+                  .catch(function(){ if(window.__hideAppSplash) window.__hideAppSplash(); }); }
+  catch(e){ if(window.__hideAppSplash) window.__hideAppSplash(); }
   updateIncompleteNavBadge();
   // ── ضبط موضع الـ nav ديناميكياً حسب ارتفاع الـ header الفعلي ──
   function positionNav() {
