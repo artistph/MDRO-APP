@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0f2a4a}
+      أول فريم منها مطابق لشاشة إقلاع النظام في نفس المكان ونفس الحجم */
+  #appSplash{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;
+    background:#0f2a4a;transition:opacity .26s ease;font-family:'Cairo',sans-serif}
+  #appSplash .sp-main{position:relative;display:flex;flex-direction:column;align-items:center}
+  #appSplash .sp-ic{width:128px;height:128px;box-sizing:border-box;border-radius:28px;overflow:hidden;
+    border:3px solid rgba(255,255,255,.16);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  #appSplash .sp-ic img{width:100%;height:100%;object-fit:cover;display:block}
+  #appSplash .sp-nm{color:#fff;font-size:22px;font-weight:900;letter-spacing:3px;line-height:1.4; line-height:1.4; margin-top:18px }
+  #appSplash .sp-extra{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:9px;
+    display:flex;flex-direction:column;align-items:center;opacity:0;animation:spFade .4s ease .1s forwards}
+  #appSplash .sp-cr{color:rgba(255,255,255,.72);font-size:10px;font-weight:600;white-space:nowrap}
+  #appSplash .sp-cr b{color:#e8b84b;font-weight:800}
+  #appSplash .sp-dt{display:flex;gap:5px;margin-top:12px}
+  #appSplash .sp-dt i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.75);display:block;
+    animation:spDot 1.05s ease-in-out infinite}
+  #appSplash .sp-dt i:nth-child(2){animation-delay:.15s}
+  #appSplash .sp-dt i:nth-child(3){animation-delay:.3s}
+  @keyframes spFade{to{opacity:1}}
+  
+ #appSplash{position:fixed;inset:0}
+ #appSplash .sp-extra{opacity:1;animation:none}
+ #appSplash .sp-dt i{animation:none;opacity:.9}
+ #appSplash .sp-ic{width:120px;height:120px;border-radius:26px;box-sizing:border-box}
+</style></head><body>
+<div id="appSplash" aria-hidden="true">
+  <div class="sp-main">
+    <div class="sp-ic"><img src="logo.png" alt=""></div>
+    <div class="sp-nm">MDRO</div>
+    <div class="sp-extra">
+      <div class="sp-cr">Powered by <b>Ph Ahmed Elsayed</b></div>
+      <div class="sp-dt"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</body></html>
