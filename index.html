@@ -53,9 +53,10 @@
 <link rel="icon" href="logo.png" type="image/png">
 <title>MDRO – مستشفى المطرية التعليمي</title>
 <!-- EmailJS SDK -->
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap" onload="this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap"></noscript>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap');
 
   :root {
     --primary: #0f2a4a;
@@ -4394,7 +4395,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
 /* الإخفاء: أول ما أول شاشة تبقى جاهزة، بحد أدنى ثانية عشان مفيش رفة، وسقف ٣ ثواني */
 (function(){
   var sp=document.getElementById('appSplash'); if(!sp) return;
-  var t0=performance.now(), MIN=1000, MAX=3000, done=false;
+  var t0=performance.now(), MIN=1500, MAX=3000, done=false;
   function hide(){
     if(done) return; done=true;
     var wait=Math.max(0, MIN-(performance.now()-t0));
