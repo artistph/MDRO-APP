@@ -2,7 +2,7 @@
 // MDRO App – Service Worker (Caching + Firebase Messaging)
 // ═══════════════════════════════════════════════════════════
 // ── Caching ────────────────────────────────────────────────
-const CACHE_VERSION = 'mdro-v208';
+const CACHE_VERSION = 'mdro-v209';
 const CACHE = CACHE_VERSION;
 
 // يعتمد على أصل الموقع الحالي (Firebase Hosting أو أي مضيف آخر) بدل تثبيت
@@ -50,7 +50,12 @@ const CORE_FILES = [
   APP_BASE + 'icon-512.png',
   APP_BASE + 'sw.js',
   APP_BASE + 'js/qrcode.js',
-  APP_BASE + 'logo.png'
+  APP_BASE + 'logo.png',
+  APP_BASE + 'fonts/cairo-arabic.woff2',
+  APP_BASE + 'fonts/cairo-latin.woff2',
+  APP_BASE + 'fonts/cairo-latin-ext.woff2',
+  APP_BASE + 'fonts/tajawal-arabic.woff2',
+  APP_BASE + 'fonts/tajawal-latin.woff2'
 ];
 
 self.addEventListener('install', event => {
