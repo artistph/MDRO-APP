@@ -6703,6 +6703,7 @@ window.addEventListener('resize', () => { try { _fitCaseLines(); } catch (e) {} 
 // نفس الشكل على الموبايل والديسكتوب، مفيش قائمة المتصفح
 // ════════════════════════════════════════════
 let _cselOpen = null;
+let _cselScrollX = 0, _cselScrollY = 0, _cselOpenW = 0;
 
 function _cselSync(sel) {
   const wrap = sel.parentNode;
@@ -6760,7 +6761,11 @@ function _cselClose(restoreFocus) {
   if (restoreFocus && btn) setTimeout(() => { try { btn.focus({ preventScroll: true }); } catch (e) {} }, 0);
 }
 
-function _cselOnResize() { _cselClose(); }
+function _cselOnResize() {
+  /* شريط العنوان في الموبايل بيغيّر الارتفاع بس وبيطلق resize، فمكانش المفروض يقفل القائمة */
+  if (window.innerWidth === _cselOpenW) return;
+  _cselClose();
+}
 
 /* الضغطة اللي بعد الاختيار بتتبعت للي تحت النقطة بعد ما القائمة اتشالت، فممكن تفتح قائمة تانية.
    بنمسك أول ضغطة بعد الاختيار ونبلعها. */
@@ -6789,6 +6794,8 @@ function _cselOutside(e) {
 function _cselOnScroll(e) {
   if (!_cselOpen) return;
   if (e && e.target && _cselOpen.panel && _cselOpen.panel.contains(e.target)) return;
+  /* الصفحة بتتحرك بكسور بكسلات من اللمسة نفسها أو من منديل السكرول، وده مش سكرول المستخدم */
+  if (Math.abs(window.scrollY - _cselScrollY) < 16 && Math.abs(window.scrollX - _cselScrollX) < 16) return;
   _cselClose();
 }
 
@@ -6883,6 +6890,7 @@ function _cselToggle(sel) {
   document.body.appendChild(panel);
 
   _cselOpen = { sel, panel, btn, scrim, idx: Math.max(0, sel.selectedIndex) };
+  _cselScrollX = window.scrollX || 0; _cselScrollY = window.scrollY || 0; _cselOpenW = window.innerWidth;
   btn.classList.add('open');
   _cselPaint();
   pushLayer('cselPanel', function () { _cselClose(); });
@@ -6897,7 +6905,7 @@ function _cselToggle(sel) {
   }, true);
   panel.addEventListener('pointermove', e => {
     if (_pStartX === null) return;
-    if (Math.abs(e.clientX - _pStartX) > 8 || Math.abs(e.clientY - _pStartY) > 8) _pMoved = true;
+    if (Math.abs(e.clientX - _pStartX) > 14 || Math.abs(e.clientY - _pStartY) > 14) _pMoved = true;
   }, true);
   panel.addEventListener('pointerup', e => {
     if (_pStartX === null) return;
