@@ -334,7 +334,7 @@
   .conn-chip.on .conn-dot { background: #22C55E; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
   .conn-chip.off .conn-dot { background: #94A3B8; box-shadow: 0 0 0 3px rgba(148,163,184,.18); }
   .conn-chip.on { color: #a5ecd6; }
-  .conn-chip.off { color: #ffd29a; }
+  .conn-chip.off { color: #cbd5e1; }
   /* ── حالة المزامنة الحقيقية (مش حالة الشبكة) ── */
   .conn-chip.sync { color: #ffe0a3; }
   .conn-chip.sync .conn-dot { background: #F59E0B; box-shadow: 0 0 0 3px rgba(245,158,11,.18); }
@@ -2556,7 +2556,13 @@ const MdrSync = {
     // blocked: يحفظ محلياً فقط — لا طابور لا سحابة
     const role = _currentRole || (window.MDROAuth && window.MDROAuth.get && window.MDROAuth.get().role);
     if (role === 'blocked') { console.warn('[SYNC] push BLOCKED role', localKey); return; }
-    if (!this.canSync()) { console.warn('[SYNC] push cantSync (no session?)', localKey); this.enqueue(localKey); return; }
+    if (!this.canSync()) {
+      console.warn('[SYNC] push cantSync (no session?)', localKey);
+      this.enqueue(localKey);
+      // مفيش جلسة: جرّب إصلاحها فوراً بدل ما الحفظ يستنى دورة المراقب
+      try { if (typeof syncWatchdog === 'function') syncWatchdog('save'); } catch (e) {}
+      return;
+    }
     const doc = this.docIdFromKey(localKey);
     if (!doc) { console.warn('[SYNC] push no docId', localKey); return; }
     if (!this.canWrite()) { console.warn('[SYNC] push cantWrite role=' + role, localKey); this.enqueue(localKey); return; }
@@ -2567,7 +2573,20 @@ const MdrSync = {
       // 🔧 FIX: ادفع الطابور فوراً بدل انتظار الـ backoff
       if (this.canSync() && this.isOnline()) this.flushPending().catch(() => {});
     }
-    catch (e) { console.warn('[SYNC] push FAILED', localKey, e); this.enqueue(localKey); }
+    catch (e) {
+      console.warn('[SYNC] push FAILED', localKey, e);
+      this.enqueue(localKey);
+      const code = String((e && (e.code || e.message)) || e);
+      if (/permission-denied|failed-precondition|invalid-argument/i.test(code)) {
+        // رفض نهائي: محفوظ على الجهاز ومش بيتعاد
+        const q = this.readQueue();
+        q.forEach(function (it) { if (it.localKey === localKey) it.failed = 1; });
+        this.writeQueue(q);
+        try { updateSyncBadge(); } catch (err) {}
+      } else {
+        this._scheduleRetry(3000);
+      }
+    }
   },
 
   /** خريطة زمن "الآن" لكل حقول data (أول إنشاء مستند سحابي) */
@@ -2666,7 +2685,7 @@ const MdrSync = {
       for (const item of q) {
         // شهر مؤرشف: محفوظ على الجهاز ومش بيترفع — يفضل في الطابور معلَّم
         // عشان ما نعدّهوش «نجح» ونسيب المستخدم فاكر إنه وصل.
-        if (item && item.blocked) { failed.push(item); continue; }
+        if (item && (item.blocked || item.failed)) { failed.push(item); continue; }
         const doc = this.docIdFromKey(item.localKey);
         const localData = localStorage.getItem(item.localKey);
         if (!doc || localData == null) continue;
@@ -2679,7 +2698,13 @@ const MdrSync = {
           ]);
           if (wrote === false) { item.blocked = 1; failed.push(item); }
           else { this._lastAckAt = Date.now(); this._lastSyncError = ''; }
-        } catch (e) { failed.push(item); lastErr = e; }
+        } catch (e) {
+          const code = String((e && (e.code || e.message)) || e);
+          // رفض نهائي (صلاحيات/شروط) — مش هيزول بإعادة المحاولة: يتعلّم failed
+          // ويفضل محفوظ على الجهاز، والشارة تقول «تعذّر الحفظ» بدل انتظار أبدي.
+          if (/permission-denied|failed-precondition|invalid-argument|not-found/i.test(code)) item.failed = 1;
+          failed.push(item); lastErr = e;
+        }
       }
       this.writeQueue(failed);
       this._lastSyncError = lastErr ? String((lastErr && (lastErr.code || lastErr.message)) || lastErr) : '';
@@ -2697,15 +2722,9 @@ const MdrSync = {
       if (!failed.length) this._flushAttempt = 0; // نجح — رزيت العداد
       // إعادة محاولة ذاتية مجدولة: أول فشل بعد ٣ ثواني، بعدها ٥، بعدها ١٠،
       // والحصة المستنفدة ٣٠ — من غير أي تدخل من المستخدم.
-      if (failed.length) {
-        const self = this;
-        try {
-          if (self._retryTimer) clearTimeout(self._retryTimer);
-          self._retryTimer = setTimeout(function () {
-            self._retryTimer = null;
-            try { self.flushPending().catch(function () {}); } catch (e) {}
-          }, delay + 250);
-        } catch (e) {}
+      // إعادة محاولة لللي لسه قابل للإصلاح بس (مش الرفض النهائي)
+      if (failed.some(function (it) { return !it.blocked && !it.failed; })) {
+        this._scheduleRetry(delay + 250);
       }
     })().finally(() => { this._flushPromise = null; });
     return this._flushPromise;
@@ -3021,6 +3040,18 @@ const MdrSync = {
     try { return await this.hardSync(); } catch (e) { return false; }
   },
 
+  // محاولة دفع مجدولة — تُستخدم بعد أي فشل كتابة (مش بس جوه flushPending)
+  _scheduleRetry(delay) {
+    const self = this;
+    try {
+      if (self._retryTimer) clearTimeout(self._retryTimer);
+      self._retryTimer = setTimeout(function () {
+        self._retryTimer = null;
+        try { self.flushPending().catch(function () {}); } catch (e) {}
+      }, Math.max(250, delay || 3000));
+    } catch (e) {}
+  },
+
   // ── إصلاح الجلسة بصمت: من غير ما نطلب من المستخدم خروج/دخول ──────────
   // ١) فيه مستخدم في Firebase بس التوكن بايت/مرفوض → نجدد التوكن إجبارياً.
   // ٢) مفيش مستخدم خالص (الجلسة اتمسحت) → دخول صامت بنفس الحساب لو كلمة
@@ -3139,16 +3170,17 @@ function mdroRender() {
 //    برتقالي   = فيه كتابة لسه بترفع أو بتعيد المحاولة (شبكة/خطأ عابر) — بتتحل لوحدها
 //    أحمر + كلمة = الجلسة ميتة فعلاً ومش قابلة للتصليح الذاتي — الحالة الوحيدة اللي فيها كلام
 function syncStateOf(o) {
-  if (!o.ready) return { key: 'init', cls: 'sync', word: false };
-  if (!o.user) return { key: 'init', cls: 'sync', word: false };            // لسه مش داخل من الأساس
+  // الحالات الست المعتمدة: متزامن / جاري المزامنة / في الانتظار / تعذّر الحفظ /
+  // أعد تسجيل الدخول / غير متصل — كلمة واحدة، ونفس ارتفاع الهيدر في كلها.
+  if (!o.ready || !o.user) return { key: 'init', cls: 'sync', word: false, hide: true };
+  if (!o.online) return { key: 'offline', cls: 'off', word: true, text: 'غير متصل' };
   if (!o.session) {
     if (o.healing) return { key: 'busy', cls: 'sync busy', word: true, text: 'جاري المزامنة' };
     return { key: 'auth', cls: 'err', word: true, text: 'أعد تسجيل الدخول' };
   }
   if (o.busy) return { key: 'busy', cls: 'sync busy', word: true, text: 'جاري المزامنة' };
-  if (!o.online || o.queue > 0 || o.blocked > 0 || o.error) {
-    return { key: 'waiting', cls: 'sync', word: true, text: 'في الانتظار' };
-  }
+  if (o.failed > 0) return { key: 'failed', cls: 'err', word: true, text: 'تعذّر الحفظ' };
+  if (o.queue > 0 || o.error) return { key: 'waiting', cls: 'sync', word: true, text: 'في الانتظار' };
   return { key: 'ok', cls: 'on', word: true, text: 'متزامن' };
 }
 
@@ -3157,7 +3189,9 @@ const SYNC_TITLES = {
   ok: 'كل التغييرات وصلت للسحابة',
   busy: 'جارٍ رفع التغييرات الآن',
   waiting: 'تغييرات محفوظة على الجهاز وبتحاول ترفع لوحدها',
-  auth: 'جلسة الدخول انتهت — اضغط لتسجيل الدخول'
+  failed: 'كتابة اترفضت نهائياً (صلاحيات أو شهر مؤرشف) — محفوظة على الجهاز',
+  auth: 'جلسة الدخول انتهت — اضغط لتسجيل الدخول',
+  offline: 'مفيش اتصال — البيانات محفوظة وبترفع لوحدها أول ما الشبكة ترجع'
 };
 
 function mdroSyncState() {
@@ -3170,8 +3204,15 @@ function mdroSyncState() {
   try { session = ready && (typeof isRealSyncSession === 'function') && isRealSyncSession(); } catch (e) { session = false; }
   let q = [];
   try { q = (typeof MdrSync !== 'undefined' && MdrSync.readQueue) ? MdrSync.readQueue() : []; } catch (e) { q = []; }
-  let blocked = 0;
-  for (let i = 0; i < q.length; i++) if (q[i] && q[i].blocked) blocked++;
+  // failed = رفض نهائي (صلاحيات/شهر مؤرشف): مش بيتعاد ومش بيتحسب «في الانتظار»
+  let permanent = 0;
+  for (let i = 0; i < q.length; i++) if (q[i] && (q[i].blocked || q[i].failed)) permanent++;
+  let listeners = false;
+  try { listeners = !!(typeof MdrSync !== 'undefined' && MdrSync._listeners); } catch (e) {}
+  let role = '';
+  try { role = (window.MDROAuth && window.MDROAuth.get) ? (window.MDROAuth.get().role || '') : ''; } catch (e) {}
+  // حساب المعاينة مابيكتبش: «متزامن» عنده معناها إن البيانات المعروضة محدثة
+  const readOnlyWaiting = (role === 'viewer' && !listeners);
   return syncStateOf({
     ready: ready,
     user: user,
@@ -3179,9 +3220,9 @@ function mdroSyncState() {
     session: session,
     healing: !!(typeof MdrSync !== 'undefined' && MdrSync._healing),
     busy: !!(typeof MdrSync !== 'undefined' && MdrSync._flushPromise),
-    queue: q.length - blocked,
-    blocked: blocked,
-    error: (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || ''
+    queue: q.length - permanent,
+    failed: permanent,
+    error: (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || (readOnlyWaiting ? 'listener' : '')
   });
 }
 
@@ -3193,6 +3234,7 @@ function updateSyncBadge() {
     b.className = 'conn-chip ' + st.cls + (st.word ? '' : ' dot');
     b.title = SYNC_TITLES[st.key] || '';
     b.dataset.state = st.key;
+    b.style.visibility = st.hide ? 'hidden' : '';
   }
   if (bt) {
     bt.textContent = st.word ? (st.text || '') : '';
