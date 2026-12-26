@@ -2279,6 +2279,7 @@ const MdrSync = {
   _lastAckAt: 0,
   _lastReconnectAt: 0,
   _retryTimer: null,
+  _pushInFlight: 0,
   _archiveLoading: {},
   _legacyIncompletePromise: null,
   _skew: (function () { try { return parseFloat(localStorage.getItem('mdro_sync_skew')) || 0; } catch { return 0; } })(),
@@ -2567,6 +2568,10 @@ const MdrSync = {
     if (!doc) { console.warn('[SYNC] push no docId', localKey); return; }
     if (!this.canWrite()) { console.warn('[SYNC] push cantWrite role=' + role, localKey); this.enqueue(localKey); return; }
     if (!this.isOnline()) { this.enqueue(localKey); return; }
+    // كتابة مرفوعة دلوقتي: الشارة تقول «جاري المزامنة» بدل ما تقول «متزامن»
+    // وهي لسه بترفع (كانت بتفضل «متزامن» طول مدة الكتابة — نفس نوع الكذب اللي بنعالجه).
+    this._pushInFlight = (this._pushInFlight || 0) + 1;
+    try { updateSyncBadge(); } catch (err) {}
     try {
       await this.writeMerged(localKey, data);
       console.log('[SYNC] push OK', localKey);
@@ -2586,6 +2591,10 @@ const MdrSync = {
       } else {
         this._scheduleRetry(3000);
       }
+    }
+    finally {
+      this._pushInFlight = Math.max(0, (this._pushInFlight || 1) - 1);
+      try { updateSyncBadge(); } catch (err) {}
     }
   },
 
@@ -3219,7 +3228,7 @@ function mdroSyncState() {
     online: (navigator.onLine !== false) && !!isOnline,
     session: session,
     healing: !!(typeof MdrSync !== 'undefined' && MdrSync._healing),
-    busy: !!(typeof MdrSync !== 'undefined' && MdrSync._flushPromise),
+    busy: !!(typeof MdrSync !== 'undefined' && (MdrSync._flushPromise || MdrSync._pushInFlight)),
     queue: q.length - permanent,
     failed: permanent,
     error: (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || (readOnlyWaiting ? 'listener' : '')
