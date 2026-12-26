@@ -343,23 +343,11 @@
   .conn-chip.busy .conn-dot { animation: connPulse 1.1s ease-in-out infinite; }
   @keyframes connPulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 
-  /* ── شريط الكتابات المنتظرة — يظهر فقط لما فيه كتابة معلّقة ── */
-  #syncPendingBar {
-    display: none; align-items: center; gap: 10px;
-    margin: 10px calc(-1 * clamp(14px,3vw,30px)) -16px;
-    padding: 7px clamp(14px,3vw,30px);
-    background: rgba(245,158,11,.16); border-top: 1px solid rgba(245,158,11,.35);
-    color: #ffe6b8; font-size: 12px; font-weight: 700; line-height: 1.45;
-  }
-  #syncPendingBar.show { display: flex; }
-  #syncPendingBar.err { background: rgba(239,68,68,.18); border-top-color: rgba(239,68,68,.42); color: #ffc9c9; }
-  #syncPendingBar .spb-txt { flex: 1 1 auto; min-width: 0; }
-  #syncPendingBar button {
-    flex: 0 0 auto; background: #F59E0B; color: #241503; border: 0; border-radius: 8px;
-    padding: 5px 12px; font-size: 12px; font-weight: 800; font-family: inherit; cursor: pointer;
-  }
-  #syncPendingBar.err button { background: #EF4444; color: #fff; }
-  @media(max-width: 500px) { #syncPendingBar { margin-bottom: -17px; font-size: 11.5px; } }
+  /* ── الشارة: نقطة بس — مفيش شريط ومفيش نص بيغيّر ارتفاع الهيدر ──
+     الارتفاع ثابت في كل الحالات، فالهيدر ما بيتحركش لما الحالة تتغيّر. */
+  #syncBadge.dot { width: 26px; padding: 0; justify-content: center; }
+  #syncBadge.dot #syncBadgeText { display: none; }
+  #syncBadge[data-state="dead"] { cursor: pointer; }
 
   /* ─── إضاءة الهيدر — الدرجة 2 (ضوء واقع على السطح، مش درجة لون) ───
      ديسكتوب: هالتين من الطرفين والوسط أغمق. موبايل: اتجاه واحد من الشمال. */
@@ -975,7 +963,8 @@ header { padding: 17px 14px; }
     .owner-crown { font-size: 13px; }
     .header-hospital { grid-area: hos; font-size: 10px; align-self: center; transform: translateY(-4px); }
     .header-hospital::before { content: none; }
-    .conn-chip { grid-area: cd; padding: 4px 9px; font-size: 10.5px; justify-self: start; align-self: center; }
+    .conn-chip { grid-area: cd; padding: 0 9px; height: 22px; font-size: 10.5px; justify-self: start; align-self: center; }
+    #syncBadge.dot { width: 22px; height: 22px; padding: 0; justify-content: center; }
     .conn-chip .conn-dot { width: 7px; height: 7px; }
     .nav .nav-fence .drawer-toggle { width: 33px; }
     .nav .nav-fence .drawer-toggle span { width: 14px; }
@@ -2243,8 +2232,10 @@ async function initFirebase() {
 
     // 🔧 FIX: لا ننشئ جلسة anonymous في modular SDK — الجلسة الحقيقية الوحيدة هي sessionAuth (compat)
     // القراءة العامة (secrets) هتتم عبر dbCompat/sessionAuth اللي بيكون فيه user حقيقي أو anonymous
-    const auth = getAuth(app);
-    // لا نستدعي signInAnonymously هنا — compatInit هي اللي تدير الجلسة
+    // ممنوع إنشاء مثيل Auth موديولار هنا: مثيل تاني على نفس الـapp بيسجّل
+    // خروج المستخدم بعد ثوانٍ (auth → null) وكل الكتابات تفشل permission-denied.
+    // الجلسة الوحيدة المعتمدة هي sessionAuth (compat) — مش محتاجين getAuth خالص.
+    void getAuth;
 
     // 🔧 FIX: تم نقل قراءة OWNER_SECRET لـ compatInit listener بعد استقرار الجلسة
     // لا نقرأ secrets هنا عشان dbCompat ممكن لسه ما يكونش فيه جلسة حقيقية
@@ -2285,6 +2276,7 @@ const MdrSync = {
   _lastSyncError: '',
   _lastAckAt: 0,
   _lastReconnectAt: 0,
+  _retryTimer: null,
   _archiveLoading: {},
   _legacyIncompletePromise: null,
   _skew: (function () { try { return parseFloat(localStorage.getItem('mdro_sync_skew')) || 0; } catch { return 0; } })(),
@@ -2701,6 +2693,18 @@ const MdrSync = {
       else delay = 10 * 1000;
       this._nextFlushAt = Date.now() + delay;
       if (!failed.length) this._flushAttempt = 0; // نجح — رزيت العداد
+      // إعادة محاولة ذاتية مجدولة: أول فشل بعد ٣ ثواني، بعدها ٥، بعدها ١٠،
+      // والحصة المستنفدة ٣٠ — من غير أي تدخل من المستخدم.
+      if (failed.length) {
+        const self = this;
+        try {
+          if (self._retryTimer) clearTimeout(self._retryTimer);
+          self._retryTimer = setTimeout(function () {
+            self._retryTimer = null;
+            try { self.flushPending().catch(function () {}); } catch (e) {}
+          }, delay + 250);
+        } catch (e) {}
+      }
     })().finally(() => { this._flushPromise = null; });
     return this._flushPromise;
   },
@@ -3014,6 +3018,57 @@ const MdrSync = {
     try { if (dbCompat && typeof dbCompat.enableNetwork === 'function') await dbCompat.enableNetwork(); } catch (e) {}
     try { return await this.hardSync(); } catch (e) { return false; }
   },
+
+  // ── إصلاح الجلسة بصمت: من غير ما نطلب من المستخدم خروج/دخول ──────────
+  // ١) فيه مستخدم في Firebase بس التوكن بايت/مرفوض → نجدد التوكن إجبارياً.
+  // ٢) مفيش مستخدم خالص (الجلسة اتمسحت) → دخول صامت بنفس الحساب لو كلمة
+  //    السر محفوظة في نفس التبويب (المالك). غير كده الحالة تبقى «جلسة ميتة».
+  _healing: false,
+  _healFails: 0,
+  _healNextAt: 0,
+  _lastHealAt: 0,
+
+  async healSession(force) {
+    if (this._healing) return false;
+    if (typeof sessionAuth === 'undefined' || !sessionAuth) return false;
+    const now = Date.now();
+    if (!force && now < (this._healNextAt || 0)) return false;
+    if (!force && this._healFails >= 3) return false; // بلاش نزن على Firebase Auth بعد ٣ محاولات
+    if (now - (this._lastHealAt || 0) < 15000) return false;
+    this._lastHealAt = now;
+    this._healing = true;
+    try { updateSyncBadge(); } catch (e) {}
+    try {
+      const au = sessionAuth.currentUser;
+      if (au) {
+        await au.getIdToken(true);
+        this._healFails = 0; this._healNextAt = 0;
+        console.log('[SYNC] token refreshed');
+        return true;
+      }
+      let em = '';
+      try {
+        const cs = (window.MDROAuth && window.MDROAuth.cachedSession) ? window.MDROAuth.cachedSession() : null;
+        em = (cs && cs.email) || '';
+      } catch (e) {}
+      let pw = '';
+      try { pw = sessionStorage.getItem('mdro_owner_pass') || ''; } catch (e) {}
+      if (!em || !pw) return false;
+      await sessionAuth.signInWithEmailAndPassword(em, pw);
+      this._healFails = 0; this._healNextAt = 0;
+      console.log('[SYNC] session restored silently');
+      return true;
+    } catch (e) {
+      this._healFails++;
+      this._healNextAt = Date.now() + Math.min(300000, 30000 * Math.pow(2, this._healFails - 1));
+      this._lastSyncError = String((e && (e.code || e.message)) || e);
+      console.warn('[SYNC] heal failed:', this._lastSyncError);
+      return false;
+    } finally {
+      this._healing = false;
+      try { updateSyncBadge(); } catch (e) {}
+    }
+  }
 };
 
 // ── وظائف محلية التطبيق يقصدها (واجهات متوافقة مع سابقتها) ────────────────────
@@ -3070,107 +3125,112 @@ function mdroRender() {
 // «متزامن» تعني: مفيش كتابة معلّقة ومفيش خطأ — مش مجرد إن الشبكة شغالة.
 // الطابور لا يُفرَّغ إلا بعد ردّ ناجح من السحابة (writeMerged)، فالطابور الفاضي
 // معناه فعلاً إن كل حاجة وصلت.
+// ── حالة المزامنة: ٣ حالات بس، والشارة نقطة. مفيش نص بيغيّر ارتفاع الهيدر.
+//    أخضر      = كل حاجة وصلت للسحابة (إقرار من السيرفر، مش طابور فاضي)
+//    برتقالي   = فيه كتابة لسه بترفع أو بتعيد المحاولة (شبكة/خطأ عابر) — بتتحل لوحدها
+//    أحمر + كلمة = الجلسة ميتة فعلاً ومش قابلة للتصليح الذاتي — الحالة الوحيدة اللي فيها كلام
 function syncStateOf(o) {
-  if (!o.ready) return { key: 'init', text: 'جارٍ التهيئة', cls: 'sync busy', bar: false };
-  if (!o.online) return { key: 'off', text: 'غير متصل', cls: 'off', bar: false };
-  if (!o.session) return { key: 'auth', text: 'سجّل الدخول من جديد', cls: 'err', bar: true, act: 'login' };
-  if (o.queue > 0) {
-    if (o.busy) return { key: 'busy', text: 'جارٍ المزامنة', cls: 'sync busy', bar: false, count: o.queue };
-    return { key: 'pending', text: o.queue + ' في الانتظار', cls: 'sync', bar: true, act: 'retry', count: o.queue };
+  if (!o.ready) return { key: 'init', cls: 'sync', word: false };
+  if (!o.user) return { key: 'init', cls: 'sync', word: false };          // لسه مش داخل من الأساس
+  if (!o.session) {
+    if (o.healing) return { key: 'healing', cls: 'sync', word: false };  // بنحاول نرجّعها لوحدنا
+    return { key: 'dead', cls: 'err', word: true, text: 'سجّل الدخول' };
   }
-  if (o.blocked > 0) return { key: 'blocked', text: 'تغيير لم يُرفع', cls: 'sync', bar: true, act: '', count: o.blocked };
-  if (o.error) return { key: 'error', text: 'تعذّر الاتصال', cls: 'err', bar: true, act: 'retry' };
-  return { key: 'ok', text: 'متزامن', cls: 'on', bar: false };
+  if (!o.online) return { key: 'off', cls: 'sync', word: false };
+  if (o.queue > 0 || o.blocked > 0 || o.error) return { key: 'waiting', cls: 'sync', word: false };
+  return { key: 'ok', cls: 'on', word: false };
 }
+
+const SYNC_TITLES = {
+  init: 'جارٍ تجهيز المزامنة',
+  ok: 'كل التغييرات وصلت للسحابة',
+  waiting: 'فيه تغييرات محفوظة على الجهاز وبتحاول ترفع لوحدها',
+  off: 'غير متصل — البيانات محفوظة وبترفع لوحدها أول ما الشبكة ترجع',
+  healing: 'بنرجّع الجلسة تلقائياً…',
+  dead: 'جلسة الدخول انتهت — اضغط لتسجيل الدخول'
+};
 
 function mdroSyncState() {
   const ready = !!(typeof dbCompat !== 'undefined' && dbCompat);
-  let session = false;
+  let user = false, session = false;
+  try {
+    const u = (window.MDROAuth && window.MDROAuth.get) ? window.MDROAuth.get() : null;
+    user = !!(u && u.uid && u.role !== 'pending');
+  } catch (e) { user = false; }
   try { session = ready && (typeof isRealSyncSession === 'function') && isRealSyncSession(); } catch (e) { session = false; }
   let q = [];
   try { q = (typeof MdrSync !== 'undefined' && MdrSync.readQueue) ? MdrSync.readQueue() : []; } catch (e) { q = []; }
   let blocked = 0;
   for (let i = 0; i < q.length; i++) if (q[i] && q[i].blocked) blocked++;
-  const busy = !!(typeof MdrSync !== 'undefined' && MdrSync._flushPromise);
-  const error = (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || '';
   return syncStateOf({
     ready: ready,
+    user: user,
     online: (navigator.onLine !== false) && !!isOnline,
     session: session,
+    healing: !!(typeof MdrSync !== 'undefined' && MdrSync._healing),
     queue: q.length - blocked,
     blocked: blocked,
-    busy: busy,
-    error: error
+    error: (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || ''
   });
 }
 
 function updateSyncBadge() {
   const st = mdroSyncState();
-  const titles = {
-    init: 'جارٍ تجهيز المزامنة',
-    ok: 'كل التغييرات وصلت للسحابة',
-    busy: 'جارٍ رفع التغييرات الآن',
-    pending: 'تغييرات محفوظة على الجهاز ولم تُرفع بعد',
-    blocked: 'تغيير في شهر مؤرشف — محفوظ على الجهاز فقط',
-    error: 'تعذّر الوصول للسحابة — التغييرات محفوظة على الجهاز',
-    auth: 'جلسة الدخول انتهت — المزامنة واقفة لحد ما تسجّل الدخول',
-    off: 'غير متصل — البيانات تُحفظ محلياً وتُزامن تلقائياً عند الاتصال'
-  };
   const b = document.getElementById('syncBadge');
   const bt = document.getElementById('syncBadgeText');
-  if (b) { b.className = 'conn-chip ' + st.cls; b.title = titles[st.key] || ''; }
-  if (bt) bt.textContent = st.text;
-
-  const bar = document.getElementById('syncPendingBar');
-  const barTxt = document.getElementById('syncPendingText');
-  const barBtn = document.getElementById('syncPendingBtn');
-  if (!bar || !barTxt || !barBtn) return;
-  if (!st.bar) { bar.classList.remove('show'); return; }
-  bar.classList.add('show');
-  bar.classList.toggle('err', st.key === 'auth' || st.key === 'error');
-  if (st.key === 'auth') barTxt.textContent = 'جلسة الدخول انتهت — التغييرات محفوظة على الجهاز ومش هترفع غير بعد الدخول';
-  else if (st.key === 'error') barTxt.textContent = 'تعذّر الوصول للسحابة — التغييرات محفوظة على الجهاز وهنعيد المحاولة';
-  else if (st.key === 'blocked') barTxt.textContent = 'تغيير في شهر مؤرشف — محفوظ على الجهاز ومش بيتزامن';
-  else barTxt.textContent = st.count + ' تغييرات محفوظة على الجهاز ولم تُرفع بعد';
-  barBtn.style.display = (st.key === 'blocked') ? 'none' : '';
-  barBtn.textContent = (st.key === 'auth') ? 'سجّل الدخول' : 'أعد المحاولة';
-  barBtn.dataset.act = st.act || 'retry';
+  if (b) {
+    b.className = 'conn-chip ' + st.cls + (st.word ? '' : ' dot');
+    b.title = SYNC_TITLES[st.key] || '';
+    b.dataset.state = st.key;
+  }
+  if (bt) {
+    bt.textContent = st.word ? (st.text || '') : '';
+    bt.style.display = st.word ? '' : 'none';
+  }
 }
 
-function syncPendingAction() {
-  const btn = document.getElementById('syncPendingBtn');
-  const act = (btn && btn.dataset.act) || 'retry';
-  if (act === 'login') {
-    try {
-      const ls = document.getElementById('loginScreen');
-      if (ls) ls.style.display = 'flex';
-      const em = document.getElementById('loginUser');
-      if (em) setTimeout(function () { try { em.focus(); } catch (e) {} }, 60);
-    } catch (e) {}
+// الضغط على الشارة مفيد في حالة واحدة بس: الجلسة ميتة فعلاً.
+function syncBadgeTap() {
+  if (mdroSyncState().key !== 'dead') return;
+  try {
+    const ls = document.getElementById('loginScreen');
+    if (ls) { ls.style.display = 'flex'; ls.classList.remove('hidden'); }
+    const em = document.getElementById('loginUser');
+    if (em) setTimeout(function () { try { em.focus(); } catch (e) {} }, 60);
+  } catch (e) {}
+}
+
+// ── مراقب المزامنة: بيصلّح نفسه بدل ما يستنى خروج/دخول ─────────────────
+// كل 45 ثانية + عند الرجوع للتطبيق + عند رجوع الشبكة:
+//  ١) لو MDROAuth شايف مستخدم لكن جلسة Firebase نفسها راحت — يرجّعها بصمت.
+//  ٢) لو الجلسة سليمة — يدفع اللي واقف ويرجّع مستمع Firestore لو مات.
+function syncWatchdog(why) {
+  updateSyncBadge();
+  if (navigator.onLine === false) return;
+  if (typeof MdrSync === 'undefined') return;
+  const force = (why === 'visible' || why === 'pageshow' || why === 'online');
+
+  if (!isRealSyncSession()) {
+    let u = null;
+    try { u = (window.MDROAuth && window.MDROAuth.get) ? window.MDROAuth.get() : null; } catch (e) {}
+    if (u && u.uid && u.role !== 'pending') {
+      MdrSync.healSession(force).then(function (ok) {
+        if (ok) MdrSync.reconnect(true).then(updateSyncBadge, updateSyncBadge);
+        else updateSyncBadge();
+      });
+    }
     return;
   }
-  try { if (typeof MdrSync !== 'undefined' && MdrSync.reconnect) MdrSync.reconnect(true); } catch (e) {}
-  updateSyncBadge();
-}
-
-// ── مراقب المزامنة: يعالج نفسه بدل ما يستنى خروج/دخول ──────────────────
-// عند الرجوع للتطبيق، وكل دقيقتين وهو ظاهر: يتأكد إن الجلسة شغالة، يرجّع
-// مستمع Firestore لو مات، ويدفع الطابور. لو الجلسة نفسها انتهت مفيش حاجة
-// تتصلح من غير كلمة السر — بنقولها له بصراحة في الشارة والشريط.
-function syncWatchdog(why) {
-  if (navigator.onLine === false) { updateSyncBadge(); return; }
+  MdrSync._healFails = 0; // الجلسة رجعت — نصفّر عدّاد محاولات الإصلاح
   const st = mdroSyncState();
-  if (st.key === 'auth' || st.key === 'off' || st.key === 'init') { updateSyncBadge(); return; }
-  if (typeof MdrSync === 'undefined' || !MdrSync.canRead()) { updateSyncBadge(); return; }
-  const force = (why === 'visible' || why === 'pageshow');
-  if (force || st.key === 'pending' || st.key === 'error' || !MdrSync._listeners) {
-    MdrSync.reconnect(force).then(function () { updateSyncBadge(); }, function () { updateSyncBadge(); });
+  if (force || st.key === 'waiting' || st.key === 'off' || !MdrSync._listeners) {
+    MdrSync.reconnect(force).then(updateSyncBadge, updateSyncBadge);
   }
-  updateSyncBadge();
 }
 try {
-  setInterval(function () { try { if (!document.hidden) syncWatchdog('tick'); } catch (e) {} }, 120000);
+  setInterval(function () { try { if (!document.hidden) syncWatchdog('tick'); } catch (e) {} }, 45000);
   window.addEventListener('pageshow', function () { try { syncWatchdog('pageshow'); } catch (e) {} });
+  window.addEventListener('online', function () { try { syncWatchdog('online'); } catch (e) {} });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { syncWatchdog('visible'); } catch (e) {} } });
 } catch (e) {}
 
@@ -4599,11 +4659,7 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
       <span class="header-date-chip"><span id="headerDate">—</span></span>
       <div class="header-credit">Developed by <b>Ph Ahmed Elsayed</b><br>MTH Infection Control Specialist</div>
     </div>
-    <span id="syncBadge" class="conn-chip on"><span class="conn-dot"></span><span id="syncBadgeText">متصل</span></span>
-  </div>
-  <div id="syncPendingBar" role="status" aria-live="polite">
-    <span class="spb-txt" id="syncPendingText"></span>
-    <button type="button" id="syncPendingBtn" onclick="syncPendingAction()">أعد المحاولة</button>
+    <span id="syncBadge" class="conn-chip on dot" role="status" aria-live="polite" title="" onclick="syncBadgeTap()"><span class="conn-dot"></span><span id="syncBadgeText" style="display:none"></span></span>
   </div>
 </header>
 
@@ -13649,10 +13705,11 @@ async function checkDeviceAccess() {
     waited += 200;
   }
 
-  // لو Firebase فشل خالص
+  // لو Firebase فشل خالص: نمسك الدور المحفوظ بدل ما نسقط الجلسة
   if (!db) {
-    _currentRole = 'pending';
-    return 'pending';
+    const sv = localStorage.getItem('mdro_device_role');
+    _currentRole = (sv === 'owner' || sv === 'editor' || sv === 'viewer') ? sv : 'pending';
+    return _currentRole;
   }
 
   try {
@@ -13686,8 +13743,10 @@ async function checkDeviceAccess() {
     return _currentRole;
   } catch(e) {
     console.warn('Device check error:', e);
-    _currentRole = 'pending';
-    return 'pending';
+    // فشل قراءة لحظي مش معناه إن الجهاز ممنوع — نمسك الدور المحفوظ
+    const sv = localStorage.getItem('mdro_device_role');
+    _currentRole = (sv === 'owner' || sv === 'editor' || sv === 'viewer') ? sv : 'pending';
+    return _currentRole;
   }
 }
 
@@ -14142,7 +14201,8 @@ async function checkSession() {
     _currentRole = 'pending';
     document.getElementById('loginError').textContent = '🚫 هذا الجهاز محظور. تواصل مع مسؤول النظام.';
   } else if (role === 'pending') {
-    localStorage.removeItem('mdro_session');
+    // ما نمسحش علامة الجلسة: الدور pending ممكن يكون قراءة فشلت، ومسحها
+    // بيجبر المستخدم يعمل دخول كامل تاني من غير داعي.
     _currentRole = 'pending';
     document.getElementById('loginError').textContent = '⏳ جهازك في انتظار الموافقة. تواصل مع مسؤول النظام.';
   } else {
