@@ -345,9 +345,10 @@
 
   /* ── الشارة: نقطة بس — مفيش شريط ومفيش نص بيغيّر ارتفاع الهيدر ──
      الارتفاع ثابت في كل الحالات، فالهيدر ما بيتحركش لما الحالة تتغيّر. */
+  #syncBadge { white-space: nowrap; line-height: 1; }
   #syncBadge.dot { width: 26px; padding: 0; justify-content: center; }
   #syncBadge.dot #syncBadgeText { display: none; }
-  #syncBadge[data-state="dead"] { cursor: pointer; }
+  #syncBadge[data-state="auth"] { cursor: pointer; }
 
   /* ─── إضاءة الهيدر — الدرجة 2 (ضوء واقع على السطح، مش درجة لون) ───
      ديسكتوب: هالتين من الطرفين والوسط أغمق. موبايل: اتجاه واحد من الشمال. */
@@ -963,7 +964,8 @@ header { padding: 17px 14px; }
     .owner-crown { font-size: 13px; }
     .header-hospital { grid-area: hos; font-size: 10px; align-self: center; transform: translateY(-4px); }
     .header-hospital::before { content: none; }
-    .conn-chip { grid-area: cd; padding: 0 9px; height: 22px; font-size: 10.5px; justify-self: start; align-self: center; }
+    .conn-chip { grid-area: cd; padding: 0 9px; height: 22px; font-size: 10.5px; line-height: 22px; white-space: nowrap; justify-self: start; align-self: center; }
+    .conn-chip #syncBadgeText { display: inline-block; max-width: none; }
     #syncBadge.dot { width: 22px; height: 22px; padding: 0; justify-content: center; }
     .conn-chip .conn-dot { width: 7px; height: 7px; }
     .nav .nav-fence .drawer-toggle { width: 33px; }
@@ -3138,23 +3140,24 @@ function mdroRender() {
 //    أحمر + كلمة = الجلسة ميتة فعلاً ومش قابلة للتصليح الذاتي — الحالة الوحيدة اللي فيها كلام
 function syncStateOf(o) {
   if (!o.ready) return { key: 'init', cls: 'sync', word: false };
-  if (!o.user) return { key: 'init', cls: 'sync', word: false };          // لسه مش داخل من الأساس
+  if (!o.user) return { key: 'init', cls: 'sync', word: false };            // لسه مش داخل من الأساس
   if (!o.session) {
-    if (o.healing) return { key: 'healing', cls: 'sync', word: false };  // بنحاول نرجّعها لوحدنا
-    return { key: 'dead', cls: 'err', word: true, text: 'سجّل الدخول' };
+    if (o.healing) return { key: 'busy', cls: 'sync busy', word: true, text: 'جاري المزامنة' };
+    return { key: 'auth', cls: 'err', word: true, text: 'أعد تسجيل الدخول' };
   }
-  if (!o.online) return { key: 'off', cls: 'sync', word: false };
-  if (o.queue > 0 || o.blocked > 0 || o.error) return { key: 'waiting', cls: 'sync', word: false };
-  return { key: 'ok', cls: 'on', word: false };
+  if (o.busy) return { key: 'busy', cls: 'sync busy', word: true, text: 'جاري المزامنة' };
+  if (!o.online || o.queue > 0 || o.blocked > 0 || o.error) {
+    return { key: 'waiting', cls: 'sync', word: true, text: 'في الانتظار' };
+  }
+  return { key: 'ok', cls: 'on', word: true, text: 'متزامن' };
 }
 
 const SYNC_TITLES = {
   init: 'جارٍ تجهيز المزامنة',
   ok: 'كل التغييرات وصلت للسحابة',
-  waiting: 'فيه تغييرات محفوظة على الجهاز وبتحاول ترفع لوحدها',
-  off: 'غير متصل — البيانات محفوظة وبترفع لوحدها أول ما الشبكة ترجع',
-  healing: 'بنرجّع الجلسة تلقائياً…',
-  dead: 'جلسة الدخول انتهت — اضغط لتسجيل الدخول'
+  busy: 'جارٍ رفع التغييرات الآن',
+  waiting: 'تغييرات محفوظة على الجهاز وبتحاول ترفع لوحدها',
+  auth: 'جلسة الدخول انتهت — اضغط لتسجيل الدخول'
 };
 
 function mdroSyncState() {
@@ -3175,6 +3178,7 @@ function mdroSyncState() {
     online: (navigator.onLine !== false) && !!isOnline,
     session: session,
     healing: !!(typeof MdrSync !== 'undefined' && MdrSync._healing),
+    busy: !!(typeof MdrSync !== 'undefined' && MdrSync._flushPromise),
     queue: q.length - blocked,
     blocked: blocked,
     error: (typeof MdrSync !== 'undefined' && MdrSync._lastSyncError) || ''
@@ -3198,7 +3202,7 @@ function updateSyncBadge() {
 
 // الضغط على الشارة مفيد في حالة واحدة بس: الجلسة ميتة فعلاً.
 function syncBadgeTap() {
-  if (mdroSyncState().key !== 'dead') return;
+  if (mdroSyncState().key !== 'auth') return;
   try {
     const ls = document.getElementById('loginScreen');
     if (ls) { ls.style.display = 'flex'; ls.classList.remove('hidden'); }
