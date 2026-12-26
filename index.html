@@ -3026,15 +3026,21 @@ const MdrSync = {
   _healing: false,
   _healFails: 0,
   _healNextAt: 0,
+  _healDeadUntil: 0,
   _lastHealAt: 0,
 
   async healSession(force) {
     if (this._healing) return false;
     if (typeof sessionAuth === 'undefined' || !sessionAuth) return false;
     const now = Date.now();
+    // سقف المحاولات شغال حتى مع force: محاولات دخول فاشلة متكررة بتعرّض
+    // الحساب لتحقيق Firebase Auth. بعد ٣ محاولات نستنى ١٠ دقايق قبل ما نجرّب تاني.
+    if (this._healFails >= 3) {
+      if (now < (this._healDeadUntil || 0)) return false;
+      this._healFails = 0;
+    }
     if (!force && now < (this._healNextAt || 0)) return false;
-    if (!force && this._healFails >= 3) return false; // بلاش نزن على Firebase Auth بعد ٣ محاولات
-    if (now - (this._lastHealAt || 0) < 15000) return false;
+    if (now - (this._lastHealAt || 0) < 10000) return false;
     this._lastHealAt = now;
     this._healing = true;
     try { updateSyncBadge(); } catch (e) {}
@@ -3061,6 +3067,7 @@ const MdrSync = {
     } catch (e) {
       this._healFails++;
       this._healNextAt = Date.now() + Math.min(300000, 30000 * Math.pow(2, this._healFails - 1));
+      if (this._healFails >= 3) this._healDeadUntil = Date.now() + 10 * 60 * 1000;
       this._lastSyncError = String((e && (e.code || e.message)) || e);
       console.warn('[SYNC] heal failed:', this._lastSyncError);
       return false;
