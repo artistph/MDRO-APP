@@ -11922,10 +11922,7 @@ async function buildExcel_MDRSheet(ExcelJS, data) {
   const YELLOW_COLS = new Set([14]);
   const thin = { style:'thin', color:{ argb:'FFAAAAAA' } };
   const brd  = { top:thin, left:thin, bottom:thin, right:thin };
-
-  // Column widths (exact from original)
-  [11.33,34.11,16.44,27.44,11.33,7,8,32.44,22,14,13,13,16,10.33,16,14,10.44,24.89,24.55,77.33,12.11,12.44,14,42.33,31.33]
-    .forEach((w,i) => ws.getColumn(i+1).width = w);
+  const COLS = 25;
 
   // Row 1 – Title (merged A1:Y1)
   ws.mergeCells(1,1,1,25);
@@ -11962,10 +11959,28 @@ async function buildExcel_MDRSheet(ExcelJS, data) {
       if (GREEN_COLS.has(c))       cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:GREEN } };
       else if (YELLOW_COLS.has(c)) cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:YELLOW } };
       cell.font = { name:'Arial', size:11, color:{ argb:'FF000000' } };
-      cell.alignment = { horizontal:'right', vertical:'middle', readingOrder:'rtl' };
+      cell.alignment = { horizontal:'center', vertical:'middle', readingOrder:'rtl' };
       cell.border = brd;
     });
   });
+
+  // Column widths fitted to content: longest single line in the column (headers + data).
+  // Works for any month/data. Merged cells (title row) are skipped so the title never widens a column.
+  const longest = new Array(COLS + 1).fill(0);
+  const measure = (c, v) => {
+    if (c < 1 || c > COLS || v === null || v === undefined) return;
+    String(v).split('\n').forEach(line => { if (line.length > longest[c]) longest[c] = line.length; });
+  };
+  ws.eachRow({ includeEmpty:false }, (row) => {
+    row.eachCell({ includeEmpty:false }, (cell, c) => {
+      if (cell.isMerged) return;
+      measure(c, cell.value);
+    });
+  });
+  for (let c = 1; c <= COLS; c++) {
+    const n = longest[c];
+    ws.getColumn(c).width = Math.max(8, Math.round((n * 1.08 + 2.5) * 100) / 100);
+  }
 
   ws.views = [{ state:'frozen', xSplit:0, ySplit:2, rightToLeft:true }];
   return wb;
