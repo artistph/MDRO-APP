@@ -11964,28 +11964,88 @@ async function buildExcel_MDRSheet(ExcelJS, data) {
     });
   });
 
-  // Column widths fitted to content: longest single line in the column (headers + data).
-  // Works for any month/data. Merged cells (title row) are skipped so the title never widens a column.
-  const longest = new Array(COLS + 1).fill(0);
-  const measure = (c, v) => {
-    if (c < 1 || c > COLS || v === null || v === undefined) return;
-    String(v).split('\n').forEach(line => { if (line.length > longest[c]) longest[c] = line.length; });
+  // ── Column widths come from the month's own DATA, never from the header text.
+  //    Long headers wrap inside the cell instead of widening the column.
+  //    Widths are estimated in points from per-character metrics (Arial 11),
+  //    then converted to Excel column units (1 unit = 7px + 5px padding).
+  const AR_W = {'،':7.52,'؟':6.46,'ء':5.3,'أ':5.26,'ئ':6.17,'ا':2.73,'ب':5.4,'ة':3.24,'ت':3.55,'ث':3.52,'ج':6.58,'ح':8.42,'خ':8.17,'د':4.13,'ذ':4.68,'ر':5.66,'ز':4.61,'س':10.11,'ش':10.21,'ص':8.51,'ض':10.95,'ط':10.34,'ظ':6.06,'ع':6.5,'غ':4.1,'ف':7.69,'ق':6.94,'ك':7.63,'ل':4.43,'م':6.45,'ن':4.38,'ه':5.21,'و':5.53,'ى':7.09,'ي':5.17};
+  const SP=2.30, DG=5.67, LO=4.91, UP=7.49, PU=4.99, IC=1.87, AR_DEF=6.0;
+  const textPt = (s) => {
+    let p = IC;
+    for (const ch of String(s)) {
+      const c = ch.codePointAt(0);
+      if (c === 32) p += SP;
+      else if (c >= 0x0600 && c <= 0x06FF) { const w = AR_W[ch]; p += (w === undefined ? AR_DEF : w); }
+      else if (c >= 48 && c <= 57) p += DG;
+      else if (c >= 97 && c <= 122) p += LO;
+      else if (c >= 65 && c <= 90) p += UP;
+      else p += PU;
+    }
+    return p;
   };
-  ws.eachRow({ includeEmpty:false }, (row) => {
-    row.eachCell({ includeEmpty:false }, (cell, c) => {
-      if (cell.isMerged) return;
-      measure(c, cell.value);
+  const SAFETY = 1.10, MIN_PT = 8, MINW = 6.5, DATE_W = 12, HDR = 0.95;
+  const unitsFor = (s) => Math.max(MINW, ((textPt(s) * SAFETY + MIN_PT) - 3.75) / 5.25);
+  const isDateStr = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) || /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(s);
+
+  const need = new Array(COLS + 1).fill(0);
+  const filled = new Array(COLS + 1).fill(0);
+  const allDate = new Array(COLS + 1).fill(true);
+  (data.rows || []).forEach(row => {
+    for (let c = 1; c <= COLS; c++) {
+      const v = row[c - 1];
+      if (v === null || v === undefined || String(v).trim() === '') continue;
+      const s = String(v).trim();
+      filled[c]++;
+      if (!isDateStr(s)) allDate[c] = false;
+      const u = unitsFor(s);
+      if (u > need[c]) need[c] = u;
+    }
+  });
+
+  // A header word that cannot be broken still has to fit, so it sets a floor.
+  const hdrFloor = new Array(COLS + 1).fill(0);
+  HDRS.forEach((h, i) => {
+    String(h).split('\n').forEach(line => {
+      line.split(/\s+/).forEach(tok => {
+        const u = ((textPt(tok) * HDR) * SAFETY + MIN_PT - 3.75) / 5.25;
+        if (u > hdrFloor[i + 1]) hdrFloor[i + 1] = u;
+      });
     });
   });
+
+  const widths = new Array(COLS + 1).fill(0);
   for (let c = 1; c <= COLS; c++) {
-    const n = longest[c];
-    ws.getColumn(c).width = Math.max(8, Math.round((n * 1.08 + 2.5) * 100) / 100);
+    let w;
+    if (filled[c] && allDate[c]) w = Math.max(DATE_W, hdrFloor[c]);
+    else w = Math.max(MINW, need[c], hdrFloor[c]);
+    widths[c] = Math.round(w * 100) / 100;
+    ws.getColumn(c).width = widths[c];
   }
+
+  // Header row tall enough for every wrapped header line to stay visible.
+  const headerLines = (text, w) => {
+    const cap = Math.max(2, (w * 5.25 + 3.75) - MIN_PT);
+    let lines = 0;
+    String(text).split('\n').forEach(part => {
+      const toks = part.split(/\s+/).filter(Boolean);
+      let cur = 0, n = 1;
+      toks.forEach(tok => {
+        const u = textPt(tok) * HDR;
+        if (cur === 0) cur = u;
+        else if (cur + SP * HDR + u <= cap) cur += SP * HDR + u;
+        else { n++; cur = u; }
+      });
+      lines += n;
+    });
+    return lines;
+  };
+  let maxLines = 1;
+  for (let c = 1; c <= COLS; c++) maxLines = Math.max(maxLines, headerLines(HDRS[c - 1], widths[c]));
+  r2.height = Math.max(48.75, Math.round((maxLines * 12.6 + 6) * 100) / 100);
 
   ws.views = [{ state:'frozen', xSplit:0, ySplit:2, rightToLeft:true }];
   return wb;
 }
-
 // ════════════════════════════════════════════════════════════
 // SHEET 2 – مرفق MDR7
 // ════════════════════════════════════════════════════════════
