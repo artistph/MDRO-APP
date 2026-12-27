@@ -12411,7 +12411,97 @@ async function buildExcel_PatientCount(ExcelJS, data) {
 }
 
 // ── WORD (.docx) – using docx.js library ──────────────────
-async function buildDocxBlob(data, sheet) {
+// مكتبة docx 8.5 مش بتصدر <w:bidi/> داخل sectPr، فبنحقنها بعد التوليد بإعادة بناء الـzip
+// (كل بايت تاني بيتنقل زي ما هو؛ أي فشل بيرجع الملف الأصلي بدون تغيير)
+function _crc32(u8) {
+  if (!window.__crcTab) {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
+    window.__crcTab = t;
+  }
+  const t = window.__crcTab; let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = t[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function patchDocxSection(blob) {
+  try {
+    const ab = await blob.arrayBuffer(), u8 = new Uint8Array(ab), dv = new DataView(ab);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= 0; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) return blob;
+    const cnt = dv.getUint16(eocd + 10, true); let off = dv.getUint32(eocd + 16, true);
+    const ents = [];
+    for (let i = 0; i < cnt; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) return blob;
+      const flag = dv.getUint16(off + 8, true), method = dv.getUint16(off + 10, true);
+      const crc = dv.getUint32(off + 16, true);
+      const csize = dv.getUint32(off + 20, true), usize = dv.getUint32(off + 24, true);
+      const nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
+      const lho = dv.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nlen));
+      const lnlen = dv.getUint16(lho + 26, true), lelen = dv.getUint16(lho + 28, true);
+      const ds = lho + 30 + lnlen + lelen;
+      ents.push({ name, flag, method, crc, csize, usize, data: u8.slice(ds, ds + csize) });
+      off += 46 + nlen + elen + clen;
+    }
+    const idx = ents.findIndex(e => e.name === 'word/document.xml');
+    if (idx < 0) return blob;
+    let xml;
+    if (ents[idx].method === 8) {
+      const dec = new Blob([ents[idx].data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      xml = await new Response(dec).text();
+    } else if (ents[idx].method === 0) {
+      xml = new TextDecoder().decode(ents[idx].data);
+    } else return blob;
+    const sm = xml.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/);
+    if (!sm) return blob;
+    if (sm[0].indexOf('<w:bidi/>') >= 0) return blob;
+    const fixedSect = sm[0].indexOf('<w:docGrid') >= 0
+      ? sm[0].replace('<w:docGrid', '<w:bidi/><w:docGrid')
+      : sm[0].replace('</w:sectPr>', '<w:bidi/></w:sectPr>');
+    const patched = xml.replace(sm[0], fixedSect);
+    if (patched === xml) return blob;
+    const out = new TextEncoder().encode(patched);
+    ents[idx].crc = _crc32(out);
+    let packed = out, pMethod = 0;
+    try {
+      if (typeof CompressionStream !== 'undefined') {
+        const cs = new Blob([out]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+        const cb = await new Response(cs).arrayBuffer();
+        packed = new Uint8Array(cb); pMethod = 8;
+      }
+    } catch (_) { packed = out; pMethod = 0; }
+    ents[idx].method = pMethod; ents[idx].data = packed; ents[idx].csize = packed.length; ents[idx].usize = out.length; ents[idx].flag = 0;
+    const enc = new TextEncoder(), chunks = [], central = [];
+    let pos = 0;
+    for (const e of ents) {
+      const nm = enc.encode(e.name);
+      const crc = e.crc;
+      const lh = new Uint8Array(30 + nm.length), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, e.flag, true); lv.setUint16(8, e.method, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, e.csize, true); lv.setUint32(22, e.usize, true);
+      lv.setUint16(26, nm.length, true); lh.set(nm, 30);
+      chunks.push(lh, e.data);
+      const ch = new Uint8Array(46 + nm.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, e.flag, true); cv.setUint16(10, e.method, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, e.csize, true); cv.setUint32(24, e.usize, true);
+      cv.setUint16(28, nm.length, true); cv.setUint32(42, pos, true); ch.set(nm, 46);
+      central.push(ch); pos += lh.length + e.data.length;
+    }
+    let cdLen = 0; for (const c of central) cdLen += c.length;
+    const eo = new Uint8Array(22), ev = new DataView(eo.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, ents.length, true); ev.setUint16(10, ents.length, true);
+    ev.setUint32(12, cdLen, true); ev.setUint32(16, pos, true);
+    return new Blob([...chunks, ...central, eo], { type: blob.type });
+  } catch (e) {
+    console.warn('docx sectPr patch skipped:', e);
+    return blob;
+  }
+}
+
+async function buildDocxBlob(
+data, sheet, opts = {}) {
   const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun,
           WidthType, AlignmentType, BorderStyle, ShadingType, HeightRule,
           VerticalAlign, PageOrientation, convertInchesToTwip } = window.docx;
@@ -12500,190 +12590,199 @@ async function buildDocxBlob(data, sheet) {
 
   let sections = [];
 
-  // ─────────── مرفق MDR7 – مطابق للنموذج الرسمي (10 أعمدة مع دمج) ───────────
+  // ─────────── مرفق MDR7 – من نفس تصميم الـPDF (مصدر واحد: mdr7Spec) ───────────
   if (sheet === 'mdr7') {
-    const deptRows = data.rows.filter(r => typeof r[0] === 'number');
-    const totalRow = data.rows.find(r => String(r[1]).includes('إجمالي'));
+    const _nDept = data.rows.filter(r => typeof r[0] === 'number').length;
+    const S = mdr7Spec(data, { rowPad: (opts.rowPad !== undefined ? opts.rowPad : mdr7RowPad(_nDept, MDR7_LAYOUT)) });
+    const TW = 56.6929;                       // twips per mm
+    const PAGE_W = 11906, PAGE_H = 16838;     // A4 بالطول
+    const MARG = Math.round(11.7 * TW);       // نفس هامش الـPDF
+    const CONTENT_W = PAGE_W - 2 * MARG;
+    const colW = S.colPct.map(p => Math.round(CONTENT_W * p / 100));
+    const HDR_BG = 'D9D9D9', TOTAL_BG = 'BDD7EE', ALT_BG = 'F2F2F2', BORDER = 'AAAAAA';
+    const bd = (sz) => ({ style: BorderStyle.SINGLE, size: sz, color: BORDER });
+    const brd = { top: bd(8), bottom: bd(8), left: bd(4), right: bd(4) };
+    const padTw = Math.round(S.rowPad * 20);
 
-    // عرض الأعمدة العشرة بالـ dxa (twips) مطابقة للملف الأصلي
-    // الجدول الأصلي: 10 cols بعرض إجمالي 7042 dxa (≈ 6.5 inch usable)
-    // col0=كليبسيلا معدل(1872), col1=MDRO معدل(1908), col2=أيام إقامة(1365),
-    // col3+4=عينات كليبسيلا مدموجتين(1917), col5+6=عينات MDRO مدموجتين(1899),
-    // col7+8=الأقسام مدموجتين(1586), col9=م(542)
-    const C = [1872, 1908, 1365, 959, 958, 950, 949, 793, 793, 542]; // dxa لكل عمود
-
-    // خلية header مرفق 7 (بلون رمادي فاتح)
-    function mdr7NavyCell(text, colSpan, colIdx) {
-      const totalW = C.slice(colIdx, colIdx + colSpan).reduce((a,b)=>a+b,0);
-      return new TableCell({
-        width: { size: totalW, type: WidthType.DXA },
-        columnSpan: colSpan,
-        shading: { type: ShadingType.SOLID, color: HDR_COLOR },
-        borders: { top: brd(6), bottom: brd(6), left: brd(4), right: brd(4) },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [new Paragraph({
-          alignment: AlignmentType.CENTER,
-          bidirectional: true,
-          children: [new TextRun({ text, bold: true, color: HDR_TEXT, font: 'Arial', size: 18, rtl: true })]
-        })]
+    const txt = (text, o = {}) => new TextRun({
+      text: String(text === undefined || text === null ? '' : text),
+      font: 'Arial', size: o.size || 18, bold: !!o.bold,
+      color: o.color || '000000', rightToLeft: true,
+      language: { value: 'ar-EG', bidirectional: 'ar-EG' }
+    });
+    // سطر رقمي بحت (مثال 1000×(1/3)): يُعرض LTR بنفس ترتيب الـPDF المرئي
+    const ltrNum = (ln) => {
+      const m = ln.match(/^\s*(\d+)\s*×\s*\((\d+)\/(\d+)\)\s*$/);
+      return m ? ('\u200E(' + m[2] + '/' + m[3] + ')×' + m[1] + '\u200E') : null;
+    };
+    const par = (text, o = {}) => {
+      const lines = String(text === undefined || text === null ? '' : text).split('\n');
+      const kids = [];
+      lines.forEach((ln, i) => {
+        if (i) kids.push(new TextRun({ break: 1, font: 'Arial', size: o.size || 18 }));
+        const ltr = ltrNum(ln);
+        if (ltr) kids.push(new TextRun({ text: ltr, font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
+        else kids.push(txt(ln, o));
       });
-    }
-
-    // خلية بيانات مرفق 7
-    function mdr7DataCell(text, colIdx, opts={}) {
-      return new TableCell({
-        width: { size: C[colIdx], type: WidthType.DXA },
-        shading: opts.shading ? { type: ShadingType.SOLID, color: opts.shading } : undefined,
-        borders: { top: brd(4), bottom: brd(4), left: brd(4), right: brd(4) },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [new Paragraph({
-          alignment: opts.align || AlignmentType.CENTER,
-          bidirectional: true,
-          children: [new TextRun({ text: String(text ?? ''), bold: opts.bold || false, font: 'Arial', size: 18, rtl: true })]
-        })]
+      return new Paragraph({
+        alignment: o.align || AlignmentType.CENTER,
+        bidirectional: true,
+        spacing: Object.assign({ line: 240, lineRule: 'auto' }, o.spacing || {}),
+        children: kids
       });
-    }
-
-    // خلية بيانات مدموجة مرفق 7
-    function mdr7DataSpanCell(text, colSpan, colIdx, opts={}) {
-      const totalW = C.slice(colIdx, colIdx + colSpan).reduce((a,b)=>a+b,0);
-      return new TableCell({
-        width: { size: totalW, type: WidthType.DXA },
-        columnSpan: colSpan,
-        shading: opts.shading ? { type: ShadingType.SOLID, color: opts.shading } : undefined,
-        borders: { top: brd(4), bottom: brd(4), left: brd(4), right: brd(4) },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [new Paragraph({
-          alignment: opts.align || AlignmentType.CENTER,
-          bidirectional: true,
-          children: [new TextRun({ text: String(text ?? ''), bold: opts.bold || false, font: 'Arial', size: 18, rtl: true })]
-        })]
-      });
-    }
-
-    // صف الرأس – مطابق للنموذج الأصلي (من اليمين للشمال في الـ RTL)
-    // الترتيب في الملف الأصلي (RTL): م | الأقسام(2cols) | عينات MDRO(2cols) | عينات كليبسيلا(2cols) | أيام إقامة | معدل MDRO | معدل كليبسيلا
-    const headerRow = new TableRow({
-      tableHeader: true,
-      height: { value: 827, rule: HeightRule.ATLEAST },
-      children: [
-        mdr7NavyCell('معدل حدوث بكتيريا الكليبسيلا المقاومة للمضادات الحيوية\n1000*(3/2)', 1, 0),
-        mdr7NavyCell('معدل حدوث الميكروبات المقاومة للمضادات الحيوية\n1000*(3/1)', 1, 1),
-        mdr7NavyCell('أيام إقامة المرضي\n(3)', 1, 2),
-        mdr7NavyCell('عدد عينات بكتيريا الكليبسيلا المقاومة للمضادات الحيوية\n(2)', 2, 3),
-        mdr7NavyCell('عدد عينات الميكروبات المقاومة للمضادات الحيوية\n(1)', 2, 5),
-        mdr7NavyCell('الأقسام', 2, 7),
-        mdr7NavyCell('م', 1, 9),
-      ]
+    };
+    const spacer = (afterTw) => new Paragraph({
+      spacing: { line: 20, lineRule: 'exact', after: afterTw },
+      children: []
+    });
+    const cell = (text, w, o = {}) => new TableCell({
+      width: { size: w, type: WidthType.DXA },
+      columnSpan: o.span || 1,
+      shading: o.fill ? { type: ShadingType.SOLID, color: o.fill } : undefined,
+      borders: brd,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: padTw, bottom: padTw, left: (o.padX !== undefined ? o.padX : 100), right: (o.padX !== undefined ? o.padX : 100) },
+      children: [par(text, o)]
     });
 
-    // صفوف البيانات – كل صف 10 خلايا (الأقسام والعينات في خليتين مدموجتين)
-    const dataRows2 = deptRows.map((r) => new TableRow({
-      height: { value: 360, rule: HeightRule.ATLEAST },
-      children: [
-        mdr7DataCell(r[6] || '', 0),  // معدل كليبسيلا
-        mdr7DataCell(r[5] || '', 1),  // معدل MDRO
-        mdr7DataCell(r[4] || '', 2),  // أيام إقامة
-        mdr7DataSpanCell(r[3] || '', 2, 3),  // عينات كليبسيلا (col3+4)
-        mdr7DataSpanCell(r[2] || '', 2, 5),  // عينات MDRO (col5+6)
-        mdr7DataSpanCell(r[1] || '', 2, 7, { align: AlignmentType.CENTER }),  // الأقسام (col7+8)
-        mdr7DataCell(r[0], 9),  // م
-      ]
+    // ارتفاع الصف بالـtwips: مطابق لقياس الـPDF (12.6pt + 2×الحشو)
+    const rowH = Math.round((13.2 + 1.85 * S.rowPad) * 20);
+
+    // رأس الجدول (مقلوب للترتيب: آخر عنصر = أقصى اليمين)
+    const headerRow = new TableRow({
+      tableHeader: true,
+      height: { value: 800, rule: HeightRule.ATLEAST },
+      children: S.headers.map((h, k) => cell(h, colW[k], { bold: true, fill: HDR_BG, padX: 40 }))
+    });
+
+    // صفوف الأقسام
+    const dataRows = S.deptRows.map((r) => new TableRow({
+      height: { value: rowH, rule: HeightRule.EXACT },
+      children: r.slice(0, 7).map((v, k) =>
+        cell((v === undefined || v === null || v === 0 || v === '0') ? '' : v, colW[k], { bold: (k === 1) }))
     }));
 
-    // صف الإجمالي
-    const totR = totalRow ? new TableRow({
-      height: { value: 400, rule: HeightRule.ATLEAST },
+    // صف الإجمالي (الإجمالي مدموج على آخر خليتين = م + الأقسام)
+    const totRow = S.totalRow ? new TableRow({
+      height: { value: rowH, rule: HeightRule.EXACT },
       children: [
-        mdr7DataCell(totalRow[6] || '', 0, { bold: true }),
-        mdr7DataCell(totalRow[5] || '', 1, { bold: true }),
-        mdr7DataCell(totalRow[4] || '', 2, { bold: true }),
-        mdr7DataSpanCell(totalRow[3] || '', 2, 3, { bold: true }),
-        mdr7DataSpanCell(totalRow[2] || '', 2, 5, { bold: true }),
-        mdr7DataSpanCell('الإجمالي', 3, 7, { bold: true, shading: TOTAL_COLOR }),
+        cell('الإجمالي', colW[0] + colW[1], { bold: true, fill: TOTAL_BG, span: 2 }),
+        cell(S.totalRow[2] || '', colW[2], { bold: true, fill: TOTAL_BG }),
+        cell(S.totalRow[3] || '', colW[3], { bold: true, fill: TOTAL_BG }),
+        cell(S.totalRow[4] || '', colW[4], { bold: true, fill: TOTAL_BG }),
+        cell(S.totalRow[5] || '', colW[5], { bold: true, fill: TOTAL_BG }),
+        cell(S.totalRow[6] || '', colW[6], { bold: true, fill: TOTAL_BG })
       ]
     }) : null;
 
-    // الجزء السفلي: جدول نسب المقاومة مطابق للأصل
-    // data.extra = [header_row, ['PDR',n,%], ['XDR',n,%], ['MDR',n,%]]
-    const extraRows = [];
-    if (data.extra && data.extra.length > 1) {
-      // استخرج قيم MDR, XDR, PDR
-      const findRow = (type) => (data.extra.find(r => r[0] === type) || [type,'','']);
-      const mdrRow = findRow('MDR');
-      const xdrRow = findRow('XDR');
-      const pdrRow = findRow('PDR');
-      // [0]=MDR_count, [1]=XDR_count, [2]=PDR_count, [3]=MDR_pct, [4]=XDR_pct, [5]=PDR_pct
-      const ev = [mdrRow[1], xdrRow[1], pdrRow[1], mdrRow[2], xdrRow[2], pdrRow[2]];
-
-      // صف عناوين الأقسام (الجزء السفلي من الجدول الرئيسي)
-      extraRows.push(new TableRow({
-        height: { value: 500, rule: HeightRule.ATLEAST },
-        children: [
-          mdr7NavyCell('نسبة نوع المقاومة للمضادات الحيوية\nمن إجمالي عدد العينات بالميكروبات المقاومة للمضادات الحيوية', 4, 0),
-          mdr7NavyCell('عدد العينات بنوع المقاومة للمضادات الحيوية', 6, 4),
-        ]
-      }));
-      extraRows.push(new TableRow({
-        height: { value: 400, rule: HeightRule.ATLEAST },
-        children: [
-          mdr7NavyCell('100*(1/6) PDR', 1, 0),
-          mdr7NavyCell('100*(1/5) XDR', 1, 1),
-          mdr7NavyCell('100*(1/4) MDR', 2, 2),
-          mdr7NavyCell('(6) PDR', 2, 4),
-          mdr7NavyCell('(5) XDR', 2, 6),
-          mdr7NavyCell('(4) MDR', 2, 8),
-        ]
-      }));
-      extraRows.push(new TableRow({
-        height: { value: 360, rule: HeightRule.ATLEAST },
-        children: [
-          mdr7DataCell(String(ev[5] ?? ''), 0),   // نسبة PDR
-          mdr7DataCell(String(ev[4] ?? ''), 1),   // نسبة XDR
-          mdr7DataSpanCell(String(ev[3] ?? ''), 2, 2),  // نسبة MDR
-          mdr7DataSpanCell(String(ev[2] ?? ''), 2, 4),  // عدد PDR
-          mdr7DataSpanCell(String(ev[1] ?? ''), 2, 6),  // عدد XDR
-          mdr7DataSpanCell(String(ev[0] ?? ''), 2, 8),  // عدد MDR
-        ]
-      }));
-    }
-
-    const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [headerRow, ...dataRows2, ...(totR ? [totR] : []), ...extraRows]
+    const mainTable = new Table({
+      rows: [headerRow, ...dataRows, ...(totRow ? [totRow] : [])],
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: colW,
+      visuallyRightToLeft: true,
+      bidiVisual: true
     });
 
-    // فقرة التوقيعات في النهاية (مطابقة للأصل)
-    const sigPara = new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [new TextRun({ text: 'مسئول ترصد الميكروبات المقاومة                    رئيس فريق مكافحة العدوي                  مدير المستشفي', bold: true, font: 'Arial', size: 20, rtl: true })]
+    // جدول النسب السفلي (٦ أعمدة متساوية)
+    const cw6 = Math.floor(CONTENT_W / 6);
+    const cw6s = [cw6, cw6, cw6, cw6, cw6, CONTENT_W - cw6 * 5];
+    let extraTable = null;
+    if (S.extra) {
+      extraTable = new Table({
+        rows: [
+          new TableRow({
+            height: { value: 640, rule: HeightRule.ATLEAST },
+            children: [
+              cell(S.extra.h1[0], cw6s[0] + cw6s[1] + cw6s[2], { bold: true, fill: HDR_BG, span: 3 }),
+              cell(S.extra.h1[1], cw6s[3] + cw6s[4] + cw6s[5], { bold: true, fill: HDR_BG, span: 3 })
+            ]
+          }),
+          new TableRow({
+            height: { value: 510, rule: HeightRule.ATLEAST },
+            children: S.extra.h2.map((h, k) => cell(h, cw6s[k], { bold: true, fill: HDR_BG }))
+          }),
+          new TableRow({
+            height: { value: rowH, rule: HeightRule.EXACT },
+            children: S.extra.vals.map((v, k) => cell(v, cw6s[k]))
+          })
+        ],
+        width: { size: CONTENT_W, type: WidthType.DXA },
+        layout: 'fixed',
+        columnWidths: cw6s,
+        visuallyRightToLeft: true,
+        bidiVisual: true
+      });
+    }
+
+    // سطر التوقيعات (٣ أعمدة بدون حدود، عرض تلقائي)
+    const sigW = [Math.floor(CONTENT_W / 3), Math.floor(CONTENT_W / 3), CONTENT_W - 2 * Math.floor(CONTENT_W / 3)];
+    const sigTable = new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: sigW,
+      visuallyRightToLeft: true,
+      bidiVisual: true,
+      rows: [new TableRow({
+        children: S.signature.map((t, k) => new TableCell({
+          width: { size: sigW[k], type: WidthType.DXA },
+          borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
+          margins: { top: 0, bottom: 0, left: 60, right: 60 },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: true, children: [txt(t, { bold: true, size: 20 })] })]
+        }))
+      })]
+    });
+
+    // سطر المحافظة / المستشفى / الشهر / العام
+    // نسب عرض سطر المحافظة/المستشفى/الشهر/العام (بالترتيب من اليمين: محافظة، مستشفى، شهر، عام)
+    const META_PCT = [22, 36, 21, 21];
+    const metaW = META_PCT.map(p => Math.round(CONTENT_W * p / 100));
+    const metaTable = new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: metaW,
+      visuallyRightToLeft: true,
+      bidiVisual: true,
+      rows: [new TableRow({
+        children: S.meta.map((m, k) => new TableCell({
+          width: { size: metaW[k], type: WidthType.DXA },
+          borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDER } },
+          margins: { top: 20, bottom: 20, left: 60, right: 60 },
+          children: [new Paragraph({
+            alignment: AlignmentType.CENTER, bidirectional: true,
+            children: [txt(m.label + ' : ', { bold: true, size: 20 }), txt(m.value, { size: 20 })]
+          })]
+        }))
+      })],
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed'
     });
 
     sections = [{
       properties: {
         bidi: true,
         page: {
-          size: { orientation: PageOrientation.PORTRAIT, width: convertInchesToTwip(8.5), height: convertInchesToTwip(11) },
-          margin: { top: 635, bottom: 635, left: 1440, right: 1440 }
+          size: { orientation: PageOrientation.PORTRAIT, width: PAGE_W, height: PAGE_H },
+          margin: { top: MARG, bottom: MARG, left: MARG, right: MARG }
         }
       },
       children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: 'مرفق (7) إستمارة الإبلاغ عن معدل حدوث الميكروبات المقاومة للمضادات الحيوية', bold: true, font: 'Arial', size: 28, rtl: true })]
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: '(من المستشفي للمديرية / للهيئة)', font: 'Arial', size: 24, rtl: true })]
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: `شهر : ${month}                              عام: ${year}`, font: 'Arial', size: 24, rtl: true })]
-        }),
-        new Paragraph({ text: '' }),
-        table,
-        new Paragraph({ text: '' }),
-        sigPara,
+        par(S.ministry[0], { size: 20, color: '333333', spacing: { after: 130 } }),
+        par(S.ministry[1], { size: 18, color: '555555', spacing: { after: 160 } }),
+        par(S.title, { size: 26, bold: true, spacing: { after: 130 } }),
+        par(S.subtitle, { size: 24, spacing: { after: 215 } }),
+        metaTable,
+        spacer(120),
+        mainTable,
+        ...(extraTable ? [spacer(120), extraTable] : []),
+        spacer(250),
+        sigTable
       ]
     }];
   }
@@ -12873,7 +12972,8 @@ async function buildDocxBlob(data, sheet) {
     },
     sections
   });
-  return await Packer.toBlob(doc);
+  const _blob = await Packer.toBlob(doc);
+  return (sheet === 'mdr7') ? await patchDocxSection(_blob) : _blob;
 }
 
 async function exportAsWordDocx(data, fname) {
@@ -13288,6 +13388,54 @@ function buildExportCSS(sheet) {
   return base;
 }
 
+// ── مصدر واحد لتصميم مرفق 7 (يستخدمه الـPDF والـWord) ─────────
+function mdr7Spec(data, opts = {}) {
+  const month = MONTHS[currentMonth], year = currentYear;
+  const GOV = 'القاهرة', HOSPITAL = 'مستشفى المطرية التعليمي';
+  const deptRows = data.rows.filter(r => typeof r[0] === 'number');
+  const totalRow = data.rows.find(r => String(r[1]).includes('إجمالي'));
+  const findRow = (t) => ((data.extra || []).find(r => r[0] === t) || [t, '', '']);
+  const mdr = findRow('MDR'), xdr = findRow('XDR'), pdr = findRow('PDR');
+  return {
+    rowPad: (opts.rowPad === undefined ? 4 : opts.rowPad),
+    ministry: ['وزارة الصحة والسكان – قطاع الطب الوقائي',
+               'الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى'],
+    title: 'مرفق (7) إستمارة الإبلاغ عن معدل حدوث الميكروبات المقاومة للمضادات الحيوية',
+    subtitle: '(من المستشفي للمديرية / للهيئة)',
+    meta: [{ label: 'المحافظة', value: GOV }, { label: 'المستشفى', value: HOSPITAL },
+           { label: 'شهر', value: month }, { label: 'عام', value: String(year) }],
+    headers: ['م', 'الأقسام',
+              'عدد عينات الميكروبات المقاومة\n(1)',
+              'عدد عينات بكتيريا الكليبسيلا المقاومة\n(2)',
+              'أيام إقامة المرضى\n(3)',
+              'معدل حدوث الميكروبات المقاومة\n1000×(1/3)',
+              'معدل حدوث بكتيريا الكليبسيلا المقاومة\n1000×(2/3)'],
+    colPct: [5, 20, 14, 14, 13, 17, 17],
+    deptRows: deptRows,
+    totalRow: totalRow || null,
+    extra: (data.extra && data.extra.length > 1) ? {
+      h1: ['عدد العينات بنوع المقاومة للمضادات الحيوية',
+           'نسبة نوع المقاومة للمضادات الحيوية\nمن إجمالي عدد العينات بالميكروبات المقاومة'],
+      h2: ['MDR (4)', 'XDR (5)', 'PDR (6)', 'MDR 100×(4/1)', 'XDR 100×(5/1)', 'PDR 100×(6/1)'],
+      vals: [mdr[1] || '', xdr[1] || '', pdr[1] || '', mdr[2] || '', xdr[2] || '', pdr[2] || '']
+    } : null,
+    signature: ['مسئول ترصد الميكروبات المقاومة', 'رئيس فريق مكافحة العدوي', 'مدير المستشفي']
+  };
+}
+
+// اختيار حشو الصف حسب عدد الأقسام (الخط ثابت) — نفس المنطق للـPDF والـWord
+function mdr7RowPad(n, base) {
+  const pxPerPt = 96 / 72;
+  const rowHAt = (p) => base.rowH - (4 - p) * 2 * pxPerPt;
+  for (let p = 4; p >= 1.5 - 1e-9; p -= 0.5) {
+    if (base.headerH + n * rowHAt(p) + base.footerH <= base.availPx) return p;
+  }
+  return 1.5;
+}
+
+// أبعاد تصميم مرفق 7 المقاسة على A4 (تُستخدم للـWord، والـPDF بيقيسها وقت التوليد)
+const MDR7_LAYOUT = { headerH: 250.4, rowH: 29.7, footerH: 197.3, availPx: 1150.1 };
+
 // ── Build formatted HTML per sheet – مطابق للـ Word تماماً ────
 // الألوان مطابقة للـ Word: هيدر رمادي D9D9D9 + نص أسود، إجمالي BDD7EE، صفوف F2F2F2
 function buildWordHTMLBySheet(data, sheet, opts = {}) {
@@ -13321,27 +13469,24 @@ function buildWordHTMLBySheet(data, sheet, opts = {}) {
 
   // ══════════════════ مرفق 7 ══════════════════
   if (sheet === 'mdr7') {
-    const deptRows = data.rows.filter(r => typeof r[0] === 'number');
-    const totalRow = data.rows.find(r => String(r[1]).includes('إجمالي'));
-    const rowPad   = (opts.rowPad === undefined ? 4 : opts.rowPad);
-    const bodyTd = (i, extra='') => `background:${i%2===1?ALT_BG:'#fff'};padding:${rowPad}pt 5pt;border:0.5pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:9pt${extra}`;
+    const S = mdr7Spec(data, { rowPad: opts.rowPad });
+    const bodyTd = (i, extra='') => `background:${i%2===1?ALT_BG:'#fff'};padding:${S.rowPad}pt 5pt;border:0.5pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:9pt${extra}`;
+    const br = (t) => String(t).replace(/\n/g, '<br>');
 
-    // جدول البيانات الرئيسي – 10 أعمدة مع دمج مطابق للـ Word
-    // الترتيب RTL: م | الأقسام(2) | عينات MDRO(2) | عينات كليبسيلا(2) | أيام إقامة | معدل MDRO | معدل كليبسيلا
     const mainTable = `<table style="width:100%;border-collapse:collapse;margin-bottom:6pt">
       <thead>
         <tr style="height:40pt">
-          <th style="${thStyle};width:5%" rowspan="1">م</th>
-          <th style="${thStyle};width:20%" colspan="1">الأقسام</th>
-          <th style="${thStyle};width:14%" colspan="1">عدد عينات الميكروبات المقاومة<br>(1)</th>
-          <th style="${thStyle};width:14%" colspan="1">عدد عينات بكتيريا الكليبسيلا المقاومة<br>(2)</th>
-          <th style="${thStyle};width:13%" colspan="1">أيام إقامة المرضى<br>(3)</th>
-          <th style="${thStyle};width:17%">معدل حدوث الميكروبات المقاومة<br>1000×(1/3)</th>
-          <th style="${thStyle};width:17%">معدل حدوث بكتيريا الكليبسيلا المقاومة<br>1000×(2/3)</th>
+          <th style="${thStyle};width:${S.colPct[0]}%" rowspan="1">${S.headers[0]}</th>
+          <th style="${thStyle};width:${S.colPct[1]}%" colspan="1">${S.headers[1]}</th>
+          <th style="${thStyle};width:${S.colPct[2]}%" colspan="1">${br(S.headers[2])}</th>
+          <th style="${thStyle};width:${S.colPct[3]}%" colspan="1">${br(S.headers[3])}</th>
+          <th style="${thStyle};width:${S.colPct[4]}%" colspan="1">${br(S.headers[4])}</th>
+          <th style="${thStyle};width:${S.colPct[5]}%">${br(S.headers[5])}</th>
+          <th style="${thStyle};width:${S.colPct[6]}%">${br(S.headers[6])}</th>
         </tr>
       </thead>
       <tbody>
-        ${deptRows.map((r,i) => `<tr>
+        ${S.deptRows.map((r,i) => `<tr>
           <td style="${bodyTd(i)}">${r[0]}</td>
           <td style="${bodyTd(i,';font-weight:bold')}">${r[1]}</td>
           <td style="${bodyTd(i)}">${r[2]||''}</td>
@@ -13350,63 +13495,46 @@ function buildWordHTMLBySheet(data, sheet, opts = {}) {
           <td style="${bodyTd(i)}">${r[5]||''}</td>
           <td style="${bodyTd(i)}">${r[6]||''}</td>
         </tr>`).join('')}
-        ${totalRow ? `<tr>
+        ${S.totalRow ? `<tr>
           <td style="${totalTdStyle}" colspan="2">الإجمالي</td>
-          <td style="${totalTdStyle}">${totalRow[2]||''}</td>
-          <td style="${totalTdStyle}">${totalRow[3]||''}</td>
-          <td style="${totalTdStyle}">${totalRow[4]||''}</td>
-          <td style="${totalTdStyle}">${totalRow[5]||''}</td>
-          <td style="${totalTdStyle}">${totalRow[6]||''}</td>
+          <td style="${totalTdStyle}">${S.totalRow[2]||''}</td>
+          <td style="${totalTdStyle}">${S.totalRow[3]||''}</td>
+          <td style="${totalTdStyle}">${S.totalRow[4]||''}</td>
+          <td style="${totalTdStyle}">${S.totalRow[5]||''}</td>
+          <td style="${totalTdStyle}">${S.totalRow[6]||''}</td>
         </tr>` : ''}
       </tbody>
     </table>`;
 
-    // جدول نسب المقاومة (الجزء السفلي) مطابق للـ Word
     let extraTable = '';
-    if (data.extra && data.extra.length > 1) {
-      const findRow = (type) => (data.extra.find(r => r[0] === type) || [type,'','']);
-      const mdrRow = findRow('MDR'), xdrRow = findRow('XDR'), pdrRow = findRow('PDR');
+    if (S.extra) {
       extraTable = `<table style="width:100%;border-collapse:collapse;margin-top:4pt">
         <thead>
           <tr>
-            <th style="${thStyle}" colspan="3">عدد العينات بنوع المقاومة للمضادات الحيوية</th>
-            <th style="${thStyle}" colspan="3">نسبة نوع المقاومة للمضادات الحيوية<br>من إجمالي عدد العينات بالميكروبات المقاومة</th>
+            <th style="${thStyle}" colspan="3">${S.extra.h1[0]}</th>
+            <th style="${thStyle}" colspan="3">${br(S.extra.h1[1])}</th>
           </tr>
           <tr>
-            <th style="${thStyle}" dir="ltr">MDR (4)</th>
-            <th style="${thStyle}" dir="ltr">XDR (5)</th>
-            <th style="${thStyle}" dir="ltr">PDR (6)</th>
-            <th style="${thStyle}" dir="ltr">MDR 100×(4/1)</th>
-            <th style="${thStyle}" dir="ltr">XDR 100×(5/1)</th>
-            <th style="${thStyle}" dir="ltr">PDR 100×(6/1)</th>
+            ${S.extra.h2.map(h => `<th style="${thStyle}" dir="ltr">${h}</th>`).join('')}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td style="${tdStyle()}">${mdrRow[1]||''}</td>
-            <td style="${tdStyle()}">${xdrRow[1]||''}</td>
-            <td style="${tdStyle()}">${pdrRow[1]||''}</td>
-            <td style="${tdStyle()}">${mdrRow[2]||''}</td>
-            <td style="${tdStyle()}">${xdrRow[2]||''}</td>
-            <td style="${tdStyle()}">${pdrRow[2]||''}</td>
+            ${S.extra.vals.map(v => `<td style="${tdStyle()}">${v}</td>`).join('')}
           </tr>
         </tbody>
       </table>`;
     }
 
-    // سطر التوقيعات مطابق للـ Word
     const sigLine = `<div style="text-align:center;font-weight:bold;font-size:10pt;margin-top:12pt">
-      مسئول ترصد الميكروبات المقاومة &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-      رئيس فريق مكافحة العدوي &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-      مدير المستشفي
+      ${S.signature[0]} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+      ${S.signature[1]} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+      ${S.signature[2]}
     </div>`;
 
-    return wordHeader(
-      'مرفق (7) إستمارة الإبلاغ عن معدل حدوث الميكروبات المقاومة للمضادات الحيوية',
-      '(من المستشفي للمديرية / للهيئة)'
-    )
-    + metaTableRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'شهر',value:month},{label:'عام',value:String(year)}], true)
-    + mainTable + extraTable + sigLine;
+    return wordHeader(S.title, S.subtitle)
+      + metaTableRow(S.meta, true)
+      + mainTable + extraTable + sigLine;
   }
 
   // ══════════════════ معدل الالتزام بالعزل ══════════════════
