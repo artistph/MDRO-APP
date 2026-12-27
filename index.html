@@ -13037,18 +13037,11 @@ async function exportAsPDF(data, fname) {
   }
 }
 
-// ── دالة مشتركة لبناء PDF Blob من نفس HTML الـ Word ────────
-async function buildPDFBlob(data, sheet) {
-  const tableHTML = buildWordHTMLBySheet(data, sheet);
+// ── أدوات مشتركة لتوليد صفحات PDF ────────────────────────────
+function pdfWrapHtml(tableHTML, sheet, pxW, isLandscape) {
   const css = buildExportCSS(sheet);
-  // تحديد الاتجاه
-  const isLandscape = (sheet === 'mdr_sheet' || sheet === 'patient_count');
-  const pageW = isLandscape ? 297 : 210;
-  const pageH = isLandscape ? 210 : 297;
-  const pxW   = Math.round(pageW * 3.7795); // mm to px at 96dpi
-
   const FONT = "'Tahoma','Arial',sans-serif";
-  const html = `<!DOCTYPE html><html dir="rtl" lang="ar">
+  return `<!DOCTYPE html><html dir="rtl" lang="ar">
 <head><meta charset="UTF-8">
 <style>
   ${css.replace(/@page[^}]*}/g,'')}
@@ -13058,93 +13051,131 @@ async function buildPDFBlob(data, sheet) {
   @page{size:A4 ${isLandscape?'landscape':'portrait'};margin:10mm 12mm}
 </style></head>
 <body style="padding:10px 14px;font-family:${FONT}">${tableHTML}</body></html>`;
+}
 
-  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-  const url  = URL.createObjectURL(blob);
-
-  return new Promise((resolve, reject) => {
+function pdfLoadIframe(html, pxW, pxH) {
+  return new Promise((resolve) => {
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+    const url  = URL.createObjectURL(blob);
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = `position:fixed;left:-9999px;top:-9999px;width:${pxW}px;height:${isLandscape?Math.round(pageH*3.7795):Math.round(pageH*3.7795)}px;border:none;visibility:hidden`;
+    iframe.style.cssText = `position:fixed;left:-9999px;top:-9999px;width:${pxW}px;height:${pxH}px;border:none;visibility:hidden`;
     iframe.src = url;
     document.body.appendChild(iframe);
-    iframe.onload = async () => {
-      try {
-        const doc2 = iframe.contentDocument;
-        const bodyEl = doc2.body;
-        const scrollW = bodyEl.scrollWidth;
-        const scrollH = bodyEl.scrollHeight;
-        iframe.style.width  = scrollW + 'px';
-        iframe.style.height = scrollH + 'px';
-        // ننتظر الخطوط تتحمل أولاً عبر document.fonts ثم نضيف هامش إضافي
-        try { await doc2.fonts.ready; } catch(_) {}
-        await new Promise(r => setTimeout(r, 800)); // هامش إضافي بعد الخطوط
-
-        const canvas = await html2canvas(bodyEl, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          width: scrollW,
-          height: scrollH,
-          windowWidth: scrollW,
-          windowHeight: scrollH,
-          logging: false
-        });
-
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-          orientation: isLandscape ? 'landscape' : 'portrait',
-          unit: 'mm',
-          format: 'a4'
-        });
-
-        const imgData = canvas.toDataURL('image/jpeg', 0.92);
-        const pdfPageW = pdf.internal.pageSize.getWidth();
-        const pdfPageH = pdf.internal.pageSize.getHeight();
-        const margin = 8;
-        const usableW = pdfPageW - margin * 2;
-        const usableH = pdfPageH - margin * 2;
-
-        // إذا كانت الصورة أطول من صفحة واحدة → قسّمها على صفحات
-        const imgAspect = canvas.width / canvas.height;
-        const renderedW = usableW;
-        const renderedH = renderedW / imgAspect;
-
-        if (renderedH <= usableH) {
-          pdf.addImage(imgData, 'JPEG', margin, margin, renderedW, renderedH);
-        } else {
-          // multi-page
-          const pxPerMm = canvas.width / renderedW;
-          const sliceH_px = Math.floor(usableH * pxPerMm);
-          let offsetY_px = 0;
-          let pageNum = 0;
-          while (offsetY_px < canvas.height) {
-            if (pageNum > 0) pdf.addPage();
-            const remaining = canvas.height - offsetY_px;
-            const sliceActual = Math.min(sliceH_px, remaining);
-            const sliceCanvas = document.createElement('canvas');
-            sliceCanvas.width  = canvas.width;
-            sliceCanvas.height = sliceActual;
-            const ctx = sliceCanvas.getContext('2d');
-            ctx.drawImage(canvas, 0, offsetY_px, canvas.width, sliceActual, 0, 0, canvas.width, sliceActual);
-            const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
-            const sliceRenderH = sliceActual / pxPerMm;
-            pdf.addImage(sliceImg, 'JPEG', margin, margin, renderedW, sliceRenderH);
-            offsetY_px += sliceActual;
-            pageNum++;
-          }
-        }
-
-        document.body.removeChild(iframe);
-        URL.revokeObjectURL(url);
-        resolve(pdf.output('blob'));
-      } catch(e) {
-        document.body.removeChild(iframe);
-        URL.revokeObjectURL(url);
-        reject(e);
-      }
-    };
-    iframe.onerror = () => { document.body.removeChild(iframe); URL.revokeObjectURL(url); reject(new Error('iframe load error')); };
+    iframe.onload = () => resolve({ iframe, url });
   });
+}
+
+// يقيس أبعاد أول جدول في الصفحة (رأس + صف + ذيل) بالبكسل
+async function pdfMeasureTable(html, pxW) {
+  const { iframe, url } = await pdfLoadIframe(html, pxW, 1400);
+  const doc2 = iframe.contentDocument, bodyEl = doc2.body;
+  try { await doc2.fonts.ready; } catch(_) {}
+  await new Promise(r => setTimeout(r, 150));
+  const bodyTop = bodyEl.getBoundingClientRect().top;
+  // الجدول الرئيسي = الجدول اللي فيه أكبر عدد صفوف (مش جدول بيانات المستشفى فوق)
+  const tables = [...doc2.querySelectorAll('table')];
+  const tbl = tables.sort((a, b) => b.rows.length - a.rows.length)[0] || null;
+  const trs = tbl ? [...tbl.querySelectorAll('tbody tr')] : [];
+  const bodyRows = trs.slice(0, Math.max(0, trs.length - 1));   // آخر صف = الإجمالي
+  const r0 = bodyRows.length ? bodyRows[0].getBoundingClientRect() : null;
+  const rl = bodyRows.length ? bodyRows[bodyRows.length - 1].getBoundingClientRect() : null;
+  const scrollH = bodyEl.scrollHeight;
+  const out = {
+    scrollW: bodyEl.scrollWidth,
+    scrollH,
+    headerH: r0 ? (r0.top - bodyTop) : 0,
+    rowH: r0 ? r0.height : 0,
+    bodyBottom: rl ? (rl.bottom - bodyTop) : 0,
+    footerH: rl ? (scrollH - (rl.bottom - bodyTop)) : 0
+  };
+  document.body.removeChild(iframe); URL.revokeObjectURL(url);
+  return out;
+}
+
+async function pdfCanvasFromHtml(html, pxW) {
+  const { iframe, url } = await pdfLoadIframe(html, pxW, 1400);
+  const doc2 = iframe.contentDocument, bodyEl = doc2.body;
+  const scrollW = bodyEl.scrollWidth, scrollH = bodyEl.scrollHeight;
+  iframe.style.width  = scrollW + 'px';
+  iframe.style.height = scrollH + 'px';
+  try { await doc2.fonts.ready; } catch(_) {}
+  await new Promise(r => setTimeout(r, 800));
+  const canvas = await html2canvas(bodyEl, {
+    scale: 2, useCORS: true, backgroundColor: '#ffffff',
+    width: scrollW, height: scrollH,
+    windowWidth: scrollW, windowHeight: scrollH, logging: false
+  });
+  document.body.removeChild(iframe); URL.revokeObjectURL(url);
+  return canvas;
+}
+
+// ── دالة مشتركة لبناء PDF Blob من نفس HTML الـ Word ────────
+async function buildPDFBlob(data, sheet) {
+  const isLandscape = (sheet === 'mdr_sheet' || sheet === 'patient_count');
+  const pageW = isLandscape ? 297 : 210;
+  const pageH = isLandscape ? 210 : 297;
+  const pxW   = Math.round(pageW * 3.7795); // mm to px at 96dpi
+  const margin = 8;
+  const usableW = pageW - margin * 2;
+  const usableH = pageH - margin * 2;
+
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: isLandscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+
+  // ── مرفق 7: صفحة واحدة دايماً، بتصغير حشو الخلايا لو الأقسام زادت ──
+  if (sheet === 'mdr7') {
+    const n = data.rows.filter(r => typeof r[0] === 'number').length;
+    const base = await pdfMeasureTable(pdfWrapHtml(buildWordHTMLBySheet(data, 'mdr7'), sheet, pxW, isLandscape), pxW);
+    const pxPerMm = base.scrollW / usableW;
+    const availPx = usableH * pxPerMm;
+    const pxPerPt = 96 / 72;
+    const rowHAt  = (p) => base.rowH - (4 - p) * 2 * pxPerPt;   // ارتفاع الصف عند padding = p
+
+    // أكبر حشو ممكن بحيث الكل يدخل في صفحة واحدة (الخط ثابت 9pt)
+    let pad = 1.5;
+    for (let p = 4; p >= 1.5 - 1e-9; p -= 0.5) {
+      if (base.headerH + n * rowHAt(p) + base.footerH <= availPx) { pad = p; break; }
+    }
+
+    const canvas = await pdfCanvasFromHtml(pdfWrapHtml(buildWordHTMLBySheet(data, 'mdr7', { rowPad: pad }), sheet, pxW, isLandscape), pxW);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const renderedH = usableW / (canvas.width / canvas.height);
+    if (renderedH > usableH) console.warn('MDR7: المحتوى أطول من الصفحة حتى بأقل حشو — ' + n + ' قسم');
+    pdf.addImage(imgData, 'JPEG', margin, margin, usableW, Math.min(renderedH, usableH));
+    return pdf.output('blob');
+  }
+
+  // ── باقي الأوراق: صفحة واحدة أو تقطيع الصورة ──
+  const html = pdfWrapHtml(buildWordHTMLBySheet(data, sheet), sheet, pxW, isLandscape);
+  const canvas = await pdfCanvasFromHtml(html, pxW);
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+  const imgAspect = canvas.width / canvas.height;
+  const renderedW = usableW;
+  const renderedH = renderedW / imgAspect;
+
+  if (renderedH <= usableH) {
+    pdf.addImage(imgData, 'JPEG', margin, margin, renderedW, renderedH);
+  } else {
+    const pxPerMm = canvas.width / renderedW;
+    const sliceH_px = Math.floor(usableH * pxPerMm);
+    let offsetY_px = 0, pageNum = 0;
+    while (offsetY_px < canvas.height) {
+      if (pageNum > 0) pdf.addPage();
+      const remaining = canvas.height - offsetY_px;
+      const sliceActual = Math.min(sliceH_px, remaining);
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width  = canvas.width;
+      sliceCanvas.height = sliceActual;
+      const ctx = sliceCanvas.getContext('2d');
+      ctx.drawImage(canvas, 0, offsetY_px, canvas.width, sliceActual, 0, 0, canvas.width, sliceActual);
+      const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
+      pdf.addImage(sliceImg, 'JPEG', margin, margin, renderedW, sliceActual / pxPerMm);
+      offsetY_px += sliceActual;
+      pageNum++;
+    }
+  }
+  return pdf.output('blob');
 }
 
 // ── IMAGE – نفس HTML الـ Word ────────────────────────────────
@@ -13259,7 +13290,7 @@ function buildExportCSS(sheet) {
 
 // ── Build formatted HTML per sheet – مطابق للـ Word تماماً ────
 // الألوان مطابقة للـ Word: هيدر رمادي D9D9D9 + نص أسود، إجمالي BDD7EE، صفوف F2F2F2
-function buildWordHTMLBySheet(data, sheet) {
+function buildWordHTMLBySheet(data, sheet, opts = {}) {
   const month = MONTHS[currentMonth], year = currentYear;
   const HOSPITAL = 'مستشفى المطرية التعليمي';
   const GOV = 'القاهرة';
@@ -13283,8 +13314,8 @@ function buildWordHTMLBySheet(data, sheet) {
     ${subtitle ? `<div style="text-align:center;font-size:12pt;color:#000;margin-bottom:6pt">${subtitle}</div>` : ''}`;
 
   // صف البيانات الوصفية (محافظة / مستشفى / شهر / عام) مطابق للـ Word
-  const metaTableRow = (items) => {
-    const cells = items.map(it => `<td style="border-bottom:1pt solid ${BORDER};padding:4pt 6pt;text-align:center;font-size:10pt"><strong>${it.label}:</strong> ${it.value}</td>`).join('');
+  const metaTableRow = (items, spaced=false) => {
+    const cells = items.map(it => `<td style="border-bottom:1pt solid ${BORDER};padding:4pt 6pt;text-align:center;font-size:10pt"><strong>${it.label}${spaced?' ':''}:</strong> ${it.value}</td>`).join('');
     return `<table style="width:100%;border-collapse:collapse;margin-bottom:6pt"><tr>${cells}</tr></table>`;
   };
 
@@ -13292,6 +13323,8 @@ function buildWordHTMLBySheet(data, sheet) {
   if (sheet === 'mdr7') {
     const deptRows = data.rows.filter(r => typeof r[0] === 'number');
     const totalRow = data.rows.find(r => String(r[1]).includes('إجمالي'));
+    const rowPad   = (opts.rowPad === undefined ? 4 : opts.rowPad);
+    const bodyTd = (i, extra='') => `background:${i%2===1?ALT_BG:'#fff'};padding:${rowPad}pt 5pt;border:0.5pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:9pt${extra}`;
 
     // جدول البيانات الرئيسي – 10 أعمدة مع دمج مطابق للـ Word
     // الترتيب RTL: م | الأقسام(2) | عينات MDRO(2) | عينات كليبسيلا(2) | أيام إقامة | معدل MDRO | معدل كليبسيلا
@@ -13309,13 +13342,13 @@ function buildWordHTMLBySheet(data, sheet) {
       </thead>
       <tbody>
         ${deptRows.map((r,i) => `<tr>
-          <td style="${tdStyle(i%2===1)}">${r[0]}</td>
-          <td style="${tdStyle(i%2===1,false)}">${r[1]}</td>
-          <td style="${tdStyle(i%2===1)}">${r[2]||''}</td>
-          <td style="${tdStyle(i%2===1)}">${r[3]||''}</td>
-          <td style="${tdStyle(i%2===1)}">${r[4]||''}</td>
-          <td style="${tdStyle(i%2===1)}">${r[5]||''}</td>
-          <td style="${tdStyle(i%2===1)}">${r[6]||''}</td>
+          <td style="${bodyTd(i)}">${r[0]}</td>
+          <td style="${bodyTd(i,';font-weight:bold')}">${r[1]}</td>
+          <td style="${bodyTd(i)}">${r[2]||''}</td>
+          <td style="${bodyTd(i)}">${r[3]||''}</td>
+          <td style="${bodyTd(i)}">${r[4]||''}</td>
+          <td style="${bodyTd(i)}">${r[5]||''}</td>
+          <td style="${bodyTd(i)}">${r[6]||''}</td>
         </tr>`).join('')}
         ${totalRow ? `<tr>
           <td style="${totalTdStyle}" colspan="2">الإجمالي</td>
@@ -13340,12 +13373,12 @@ function buildWordHTMLBySheet(data, sheet) {
             <th style="${thStyle}" colspan="3">نسبة نوع المقاومة للمضادات الحيوية<br>من إجمالي عدد العينات بالميكروبات المقاومة</th>
           </tr>
           <tr>
-            <th style="${thStyle}">MDR (4)</th>
-            <th style="${thStyle}">XDR (5)</th>
-            <th style="${thStyle}">PDR (6)</th>
-            <th style="${thStyle}">MDR 100×(4/1)</th>
-            <th style="${thStyle}">XDR 100×(5/1)</th>
-            <th style="${thStyle}">PDR 100×(6/1)</th>
+            <th style="${thStyle}" dir="ltr">MDR (4)</th>
+            <th style="${thStyle}" dir="ltr">XDR (5)</th>
+            <th style="${thStyle}" dir="ltr">PDR (6)</th>
+            <th style="${thStyle}" dir="ltr">MDR 100×(4/1)</th>
+            <th style="${thStyle}" dir="ltr">XDR 100×(5/1)</th>
+            <th style="${thStyle}" dir="ltr">PDR 100×(6/1)</th>
           </tr>
         </thead>
         <tbody>
@@ -13372,7 +13405,7 @@ function buildWordHTMLBySheet(data, sheet) {
       'مرفق (7) إستمارة الإبلاغ عن معدل حدوث الميكروبات المقاومة للمضادات الحيوية',
       '(من المستشفي للمديرية / للهيئة)'
     )
-    + metaTableRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'شهر',value:month},{label:'عام',value:String(year)}])
+    + metaTableRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'شهر',value:month},{label:'عام',value:String(year)}], true)
     + mainTable + extraTable + sigLine;
   }
 
