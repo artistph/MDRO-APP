@@ -12794,75 +12794,164 @@ data, sheet, opts = {}) {
 
   // ─────────── معدل الالتزام بالعزل ───────────
   else if (sheet === 'isolation_rate') {
+    // استمارة 3 – بنفس طريقة مرفق 7: A4 بالطول، RTL، تخطيط ثابت، وحماية LRM للتعبيرات اللاتينية
     const deptRows = data.rows.filter(r => typeof r[0] === 'number');
     const totalRow = data.rows.find(r => String(r[1]).includes('إجمالي'));
-    const colWidths = [5, 25, 23, 27, 20];
+    const TW = 56.6929;
+    const PAGE_W = 11906, PAGE_H = 16838;
+    const MARG = Math.round(11.7 * TW);
+    const CONTENT_W = PAGE_W - 2 * MARG;
+    const colPct = [5, 25, 23, 27, 20];
+    const colW = colPct.map(x => Math.round(CONTENT_W * x / 100));
+    const HDR_BG = 'D9D9D9', TOTAL_BG = 'BDD7EE', ALT_BG = 'F2F2F2', BORDER = 'AAAAAA';
+    const bd = (sz) => ({ style: BorderStyle.SINGLE, size: sz, color: BORDER });
+    const brd = { top: bd(8), bottom: bd(8), left: bd(4), right: bd(4) };
+    const padTw = 80;
+    const rowH = Math.round((13.2 + 1.85 * 4) * 20);
+
+    const txt = (text, o = {}) => new TextRun({
+      text: String(text === undefined || text === null ? '' : text),
+      font: 'Arial', size: o.size || 18, bold: !!o.bold,
+      color: o.color || '000000', rightToLeft: true,
+      language: { value: 'ar-EG', bidirectional: 'ar-EG' }
+    });
+    // حماية التعبيرات اللاتينية جوه نص عربي
+    const guard = (s) => String(s)
+      .replace(/(\d+(?:\.\d+)?%)/g, '\u200E$1\u200E')
+      .replace(/(×\s*\d+)/g, '\u200E$1\u200E');
+    const par = (text, o = {}) => {
+      const lines2 = String(text === undefined || text === null ? '' : text).split('\n');
+      const kids = [];
+      lines2.forEach((ln, i) => {
+        if (i) kids.push(new TextRun({ break: 1, font: 'Arial', size: o.size || 18 }));
+        const noArabic = !/[\u0600-\u06FF]/.test(ln);
+        const needsLtr = noArabic && /[%()\u00D7\/]/.test(ln);
+        if (needsLtr) kids.push(new TextRun({ text: '\u200E' + ln + '\u200E', font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
+        else kids.push(txt(guard(ln), o));
+      });
+      return new Paragraph({
+        alignment: o.align || AlignmentType.CENTER,
+        bidirectional: true,
+        spacing: Object.assign({ line: 240, lineRule: 'auto' }, o.spacing || {}),
+        children: kids
+      });
+    };
+    const spacer = (afterTw) => new Paragraph({
+      spacing: { line: 20, lineRule: 'exact', after: afterTw },
+      children: []
+    });
+    const cell = (text, w, o = {}) => new TableCell({
+      width: { size: w, type: WidthType.DXA },
+      shading: o.fill ? { type: ShadingType.SOLID, color: o.fill } : undefined,
+      borders: brd,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: padTw, bottom: padTw, left: (o.padX !== undefined ? o.padX : 100), right: (o.padX !== undefined ? o.padX : 100) },
+      children: [par(text, o)]
+    });
+
+    const HEADERS = ['م', 'القسم',
+      'إجمالي عدد مرضى الميكروبات المقاومة\nلمضادات الميكروبات (ب)',
+      'إجمالي عدد المرضى الذين تم تطبيق احتياطات\nعزل التلامس لهم بمعدل التزام 85% (أ)',
+      'معدل الالتزام %\nأ/ب × 100'];
 
     const headerRow = new TableRow({
       tableHeader: true,
-      height: { value: 600, rule: HeightRule.ATLEAST },
-      children: [
-        navyCell('م', colWidths[0]),
-        navyCell('القسم', colWidths[1]),
-        navyCell('إجمالي عدد مرضى الميكروبات المقاومة\nلمضادات الميكروبات (ب\u200F)', colWidths[2]),
-        navyCell('إجمالي عدد المرضى الذين تم تطبيق احتياطات\nعزل التلامس لهم بمعدل التزام 85% (أ)', colWidths[3]),
-        navyCell('معدل الالتزام %\nأ/ب × 100', colWidths[4]),
-      ]
+      height: { value: 800, rule: HeightRule.ATLEAST },
+      children: HEADERS.map((h, k) => cell(h, colW[k], { bold: true, fill: HDR_BG, padX: 40 }))
     });
 
-    const dataRows2 = deptRows.map((r, ri) => new TableRow({
-      height: { value: 360, rule: HeightRule.ATLEAST },
-      children: [
-        dataCell(r[0], colWidths[0], { shading: ri % 2 === 0 ? ALT_COLOR : WHITE }),
-        dataCell(r[1], colWidths[1], { align: AlignmentType.CENTER, shading: ri % 2 === 0 ? ALT_COLOR : WHITE }),
-        dataCell(r[2] || '', colWidths[2]),
-        dataCell(r[3] || '', colWidths[3]),
-        dataCell(r[4] || '', colWidths[4]),
-      ]
+    const dataRows = deptRows.map((r, i) => new TableRow({
+      height: { value: rowH, rule: HeightRule.EXACT },
+      children: [0, 1, 2, 3, 4].map(k => cell(r[k] === undefined || r[k] === null ? '' : r[k],
+        colW[k], { bold: (k === 1), fill: i % 2 === 1 ? ALT_BG : undefined }))
     }));
 
-    const totR = totalRow ? new TableRow({
-      height: { value: 400, rule: HeightRule.ATLEAST },
+    const totRow = totalRow ? new TableRow({
+      height: { value: rowH, rule: HeightRule.EXACT },
       children: [
-        dataCell('', colWidths[0], { bold: true, shading: TOTAL_COLOR }),
-        dataCell('الإجمالي', colWidths[1], { bold: true, shading: TOTAL_COLOR }),
-        dataCell(totalRow[2] || '', colWidths[2], { bold: true, shading: TOTAL_COLOR }),
-        dataCell(totalRow[3] || '', colWidths[3], { bold: true, shading: TOTAL_COLOR }),
-        dataCell(totalRow[4] || '', colWidths[4], { bold: true, shading: TOTAL_COLOR }),
+        cell('', colW[0], { bold: true, fill: TOTAL_BG }),
+        cell('الإجمالي', colW[1], { bold: true, fill: TOTAL_BG }),
+        cell(totalRow[2] || '', colW[2], { bold: true, fill: TOTAL_BG }),
+        cell(totalRow[3] || '', colW[3], { bold: true, fill: TOTAL_BG }),
+        cell(totalRow[4] || '', colW[4], { bold: true, fill: TOTAL_BG })
       ]
     }) : null;
 
-    const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+    const mainTable = new Table({
+      rows: [headerRow, ...dataRows, ...(totRow ? [totRow] : [])],
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: colW,
       visuallyRightToLeft: true,
-      rows: [headerRow, ...dataRows2, ...(totR ? [totR] : [])]
+      bidiVisual: true
+    });
+
+    const metaW = [22, 36, 21, 21].map(x => Math.round(CONTENT_W * x / 100));
+    const metaItems = [{ label: 'المحافظة', value: GOV }, { label: 'المستشفى', value: HOSPITAL },
+                       { label: 'الشهر', value: month }, { label: 'عام', value: String(year) }];
+    const metaTable = new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: metaW,
+      visuallyRightToLeft: true,
+      bidiVisual: true,
+      rows: [new TableRow({
+        children: metaItems.map((m, k) => new TableCell({
+          width: { size: metaW[k], type: WidthType.DXA },
+          borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDER } },
+          margins: { top: 20, bottom: 20, left: 60, right: 60 },
+          children: [new Paragraph({
+            alignment: AlignmentType.CENTER, bidirectional: true,
+            children: [txt(m.label + ' : ', { bold: true, size: 20 }), txt(m.value, { size: 20 })]
+          })]
+        }))
+      })]
+    });
+
+    const sigW = [Math.floor(CONTENT_W / 3), Math.floor(CONTENT_W / 3), CONTENT_W - 2 * Math.floor(CONTENT_W / 3)];
+    const sigTable = new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: sigW,
+      visuallyRightToLeft: true,
+      bidiVisual: true,
+      rows: [new TableRow({
+        children: ['مسئول ترصد الميكروبات المقاومة', 'رئيس فريق مكافحة العدوي', 'مدير المستشفي'].map((t, k) => new TableCell({
+          width: { size: sigW[k], type: WidthType.DXA },
+          borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+                     right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
+          margins: { top: 0, bottom: 0, left: 60, right: 60 },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: true, children: [txt(t, { bold: true, size: 20 })] })]
+        }))
+      })]
     });
 
     sections = [{
       properties: {
         bidi: true,
         page: {
-          size: { orientation: PageOrientation.PORTRAIT, width: convertInchesToTwip(8.27), height: convertInchesToTwip(11.69) },
-          margin: { top: 720, bottom: 720, left: 720, right: 720 }
+          size: { orientation: PageOrientation.PORTRAIT, width: PAGE_W, height: PAGE_H },
+          margin: { top: MARG, bottom: MARG, left: MARG, right: MARG }
         }
       },
       children: [
-        hdr('وزارة الصحة والسكان – قطاع الطب الوقائي', 18),
-        hdr('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', 16),
-        new Paragraph({ text: '', bidirectional: true }),
-        hdr('استمارة (3) – حساب معدل الالتزام بتطبيق احتياطات عزل التلامس مع مرضى الميكروبات المقاومة للمضادات الحيوية', 20),
-        new Paragraph({ text: '', bidirectional: true }),
-        metaRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'الشهر',value:month},{label:'العام',value:String(year)}]),
-        new Paragraph({ text: '', bidirectional: true }),
-        table,
-        new Paragraph({ text: '', bidirectional: true }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: 'مسئول ترصد الميكروبات المقاومة                    رئيس فريق مكافحة العدوي                  مدير المستشفي', bold: true, font: 'Arial', size: 20, rtl: true })]
-        })
+        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 20, color: '333333', spacing: { after: 130 } }),
+        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 18, color: '555555', spacing: { after: 160 } }),
+        par('استمارة (3) – حساب معدل الالتزام بتطبيق احتياطات عزل التلامس مع مرضى الميكروبات المقاومة للمضادات الحيوية', { size: 26, bold: true, spacing: { after: 215 } }),
+        metaTable,
+        spacer(120),
+        mainTable,
+        spacer(250),
+        sigTable
       ]
     }];
   }
+
 
   // ─────────── اعداد مرضى الميكروبات ───────────
   else if (sheet === 'patient_count') {
@@ -12978,7 +13067,7 @@ data, sheet, opts = {}) {
     sections
   });
   const _blob = await Packer.toBlob(doc);
-  return (sheet === 'mdr7') ? await patchDocxSection(_blob) : _blob;
+  return (sheet === 'mdr7' || sheet === 'isolation_rate') ? await patchDocxSection(_blob) : _blob;
 }
 
 async function exportAsWordDocx(data, fname) {
