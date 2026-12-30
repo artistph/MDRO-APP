@@ -13559,7 +13559,7 @@ function buildWordHTMLBySheet(data, sheet, opts = {}) {
       <tbody>
         ${deptRows.map((r,i) => `<tr>
           <td style="${tdStyle(i%2===1)}">${r[0]}</td>
-          <td style="${tdStyle(i%2===1,false)}">${r[1]}</td>
+          <td style="${tdStyle(i%2===1,true)};font-weight:bold">${r[1]}</td>
           <td style="${tdStyle(i%2===1)}">${r[2]||''}</td>
           <td style="${tdStyle(i%2===1)}">${r[3]||''}</td>
           <td style="${tdStyle(i%2===1)}">${r[4]||''}</td>
@@ -13579,7 +13579,7 @@ function buildWordHTMLBySheet(data, sheet, opts = {}) {
       مدير المستشفي
     </div>`;
     return wordHeader('استمارة (3) – حساب معدل الالتزام بتطبيق احتياطات عزل التلامس مع مرضى الميكروبات المقاومة للمضادات الحيوية')
-      + metaTableRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'الشهر',value:month},{label:'العام',value:String(year)}])
+      + metaTableRow([{label:'المحافظة',value:GOV},{label:'المستشفى',value:HOSPITAL},{label:'الشهر',value:month},{label:'العام',value:String(year)}], true)
       + table + sigLine;
   }
 
