@@ -12460,8 +12460,19 @@ async function patchDocxSection(blob) {
     fixedSect = fixedSect.indexOf('<w:docGrid') >= 0
       ? fixedSect.replace('<w:docGrid', '<w:bidi/><w:docGrid')
       : fixedSect.replace('</w:sectPr>', '<w:bidi/></w:sectPr>');
-    const patched = xml.replace(sm[0], fixedSect);
+    let patched = xml.replace(sm[0], fixedSect);
     if (patched === xml) return blob;
+    // 1) الرنز اللاتينية: w:rtl val="false" مش بيتقرأ صح في وورد — نخليها 0
+    patched = patched.replace(/<w:rtl w:val="false"\/>/g, '<w:rtl w:val="0"/>');
+    // 2) الفقرات اللي محتواها أرقام بس: اتجاه الفقرة LTR
+    patched = patched.replace(/<w:p>([\s\S]*?)<\/w:p>/g, (m, body) => {
+      const raw = (body.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).join('');
+      const plain = raw.replace(/<[^>]*>/g, '');
+      const hasArabic = /[\u0600-\u06FF]/.test(plain);
+      const hasDigit = /[0-9]/.test(plain);
+      if (hasArabic || !hasDigit) return m;
+      return m.replace('<w:bidi/>', '<w:bidi w:val="0"/>');
+    });
     const out = new TextEncoder().encode(patched);
     ents[idx].crc = _crc32(out);
     let packed = out, pMethod = 0;
@@ -12611,6 +12622,21 @@ data, sheet, opts = {}) {
       color: o.color || '000000', rightToLeft: true,
       language: { value: 'ar-EG', bidirectional: 'ar-EG' }
     });
+    // تقسيم السطر المختلط: المقاطع اللي فيها أرقام تبقى رنز LTR محاطة بـLRM
+    const splitLatin = (ln) => {
+      const out = [];
+      const re = /[A-Za-z0-9][A-Za-z0-9%\u00D7\/\.\-]*/g;
+      let last = 0, m;
+      while ((m = re.exec(ln))) {
+        const tok = m[0];
+        if (!/[0-9]/.test(tok)) continue;
+        if (m.index > last) out.push({ t: ln.slice(last, m.index), ltr: false });
+        out.push({ t: tok, ltr: true });
+        last = m.index + tok.length;
+      }
+      if (last < ln.length) out.push({ t: ln.slice(last), ltr: false });
+      return out.length ? out : [{ t: ln, ltr: false }];
+    };
     // سطر رقمي بحت (مثال 1000×(1/3)): يُعرض LTR بنفس ترتيب الـPDF المرئي
     const ltrNum = (ln) => {
       const m = ln.match(/^\s*(\d+)\s*×\s*\((\d+)\/(\d+)\)\s*$/);
@@ -12627,7 +12653,12 @@ data, sheet, opts = {}) {
         const needsLtr = noArabic && /[%()\u00D7\/]/.test(body);
         if (needsLtr) kids.push(new TextRun({ text: '\u200E' + body + '\u200E', font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
         else if (ltr) kids.push(new TextRun({ text: ltr, font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
-        else kids.push(txt(ln, o));
+        else {
+          for (const sg of splitLatin(body)) {
+            if (sg.ltr) kids.push(new TextRun({ text: '\u200E' + sg.t + '\u200E', font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
+            else kids.push(txt(sg.t, o));
+          }
+        }
       });
       return new Paragraph({
         alignment: o.align || AlignmentType.CENTER,
@@ -12815,6 +12846,21 @@ data, sheet, opts = {}) {
       color: o.color || '000000', rightToLeft: true,
       language: { value: 'ar-EG', bidirectional: 'ar-EG' }
     });
+    // تقسيم السطر المختلط: المقاطع اللي فيها أرقام تبقى رنز LTR محاطة بـLRM
+    const splitLatin = (ln) => {
+      const out = [];
+      const re = /[A-Za-z0-9][A-Za-z0-9%\u00D7\/\.\-]*/g;
+      let last = 0, m;
+      while ((m = re.exec(ln))) {
+        const tok = m[0];
+        if (!/[0-9]/.test(tok)) continue;
+        if (m.index > last) out.push({ t: ln.slice(last, m.index), ltr: false });
+        out.push({ t: tok, ltr: true });
+        last = m.index + tok.length;
+      }
+      if (last < ln.length) out.push({ t: ln.slice(last), ltr: false });
+      return out.length ? out : [{ t: ln, ltr: false }];
+    };
     // حماية التعبيرات اللاتينية جوه نص عربي
     const guard = (s) => String(s)
       .replace(/(\d+(?:\.\d+)?%)/g, '\u200E$1\u200E')
@@ -12827,7 +12873,12 @@ data, sheet, opts = {}) {
         const noArabic = !/[\u0600-\u06FF]/.test(ln);
         const needsLtr = noArabic && /[%()\u00D7\/]/.test(ln);
         if (needsLtr) kids.push(new TextRun({ text: '\u200E' + ln + '\u200E', font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
-        else kids.push(txt(guard(ln), o));
+        else {
+          for (const sg of splitLatin(ln)) {
+            if (sg.ltr) kids.push(new TextRun({ text: '\u200E' + sg.t + '\u200E', font: 'Arial', size: o.size || 18, bold: !!o.bold, color: o.color || '000000', rightToLeft: false }));
+            else kids.push(txt(sg.t, o));
+          }
+        }
       });
       return new Paragraph({
         alignment: o.align || AlignmentType.CENTER,
