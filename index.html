@@ -13006,63 +13006,136 @@ data, sheet, opts = {}) {
 
   // ─────────── اعداد مرضى الميكروبات ───────────
   else if (sheet === 'patient_count') {
+    // نسخة طبق الأصل من الـPDF: نفس المقاس الأفقي والهوامش وعرض الأعمدة والتظليل المتدرج
+    const TW = 56.6929;                          // twips لكل مم
+    const PAGE_W = 16838, PAGE_H = 11906;        // A4 أفقي (297×210 مم)
+    const MARG = Math.round(6 * TW);             // 340 twips = 6 مم زي الـPDF
+    const CONTENT_W = PAGE_W - 2 * MARG;         // 16158 twips = 285 مم
+    const HDR_BG = 'D9D9D9', TOTAL_BG = 'BDD7EE', ALT_BG = 'F2F2F2', BORDER = 'AAAAAA';
+    const bd = (sz) => ({ style: BorderStyle.SINGLE, size: sz, color: BORDER });
+    const brdH = { top: bd(8), bottom: bd(8), left: bd(8), right: bd(8) };
+    const brdD = { top: bd(4), bottom: bd(4), left: bd(4), right: bd(4) };
+    const noB = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const shadeFor = (v) => { const n = Number(v) || 0; if (n <= 0) return null; if (n === 1) return 'CCCCCC'; if (n === 2) return 'A6A6A6'; return '808080'; };
+    const LINE = { line: 225, lineRule: 'auto', before: 0, after: 0 };   // 9pt × 1.25
+
     const activeDepts = [];
     DEPTS.forEach((d, di) => {
       const hasData = data.rows.slice(0, 31).some(r => r[di+1] !== '' && r[di+1] !== undefined && r[di+1] !== null && r[di+1] !== 0);
       if (hasData) activeDepts.push({ name: d, colIdx: di+1 });
     });
-    const restPct = Math.max(4, Math.floor(92 / Math.max(1, activeDepts.length)));
-    const datePct = 100 - restPct * activeDepts.length;
+    // عروض الأعمدة من نفس تخطيط الـPDF بالظبط (قياس حقيقي على نفس الـHTML)
+    const LAY = await pcLayout(data, { emph: 'shade' });
+    const mmPerPx = LAY.usableW / LAY.scrollW;
+    const colW = LAY.colPx.map(px => Math.round(px * mmPerPx * TW));
+    const sumW = colW.reduce((a, b) => a + b, 0);
+    colW[colW.length - 1] += (CONTENT_W - sumW);   // الباقي في آخر عمود
+    const dateW = colW[0];
+
+    const par = (text, o = {}) => new Paragraph({
+      alignment: AlignmentType.CENTER,
+      bidirectional: true,
+      spacing: Object.assign({}, LINE, o.spacing || {}),
+      children: [new TextRun({
+        text: String(text === undefined || text === null ? '' : text),
+        font: 'Tahoma', size: o.size || 18, bold: !!o.bold,
+        color: o.color || '000000', rightToLeft: o.num ? false : true
+      })]
+    });
+    const cell = (text, w, o = {}) => new TableCell({
+      width: { size: w, type: WidthType.DXA },
+      shading: o.fill ? { type: ShadingType.CLEAR, color: 'auto', fill: o.fill } : undefined,
+      borders: o.hdr ? brdH : brdD,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: 20, bottom: 20, left: o.hdr ? 80 : 100, right: o.hdr ? 80 : 100 },
+      children: [par(text, Object.assign({ num: /^\s*\d+\s*$/.test(String(text === undefined || text === null ? '' : text)) }, o))]
+    });
 
     const headerRow = new TableRow({
       tableHeader: true,
-      height: { value: 500, rule: HeightRule.ATLEAST },
+      height: { value: 460, rule: HeightRule.ATLEAST },
       children: [
-        navyCell('التاريخ', datePct, { size: 14 }),
-        ...activeDepts.map(d => navyCell(d.name, restPct, { size: 12 }))
+        cell('التاريخ', dateW, { bold: true, fill: HDR_BG, hdr: true }),
+        ...activeDepts.map((d, i) => cell(d.name, colW[i + 1], { bold: true, fill: HDR_BG, hdr: true }))
       ]
     });
 
     const dataRows2 = data.rows.slice(0, 31).map((r, ri) => new TableRow({
       height: { value: 280, rule: HeightRule.ATLEAST },
       children: [
-        dataCell(ri+1, datePct, { shading: ri % 2 === 0 ? ALT_COLOR : WHITE, size: 16 }),
-        ...activeDepts.map(d => dataCell(r[d.colIdx] || '', restPct, { size: 14 }))
+        cell(ri + 1, dateW, { fill: ri % 2 === 1 ? ALT_BG : 'FFFFFF' }),
+        ...activeDepts.map((d, i) => {
+          const v = r[d.colIdx];
+          const sh = shadeFor(v);
+          const empty = (v === undefined || v === null || v === '');
+          return cell(empty ? '' : v, colW[i + 1], {
+            fill: sh || (ri % 2 === 1 ? ALT_BG : 'FFFFFF'),
+            bold: !!sh
+          });
+        })
       ]
     }));
 
     const totalRowData = data.rows[data.rows.length - 1];
     const totR = new TableRow({
-      height: { value: 320, rule: HeightRule.ATLEAST },
+      height: { value: 408, rule: HeightRule.ATLEAST },
       children: [
-        dataCell('الإجمالي', datePct, { bold: true, shading: TOTAL_COLOR, size: 16 }),
-        ...activeDepts.map(d => dataCell(totalRowData[d.colIdx] || '', restPct, { bold: true, shading: TOTAL_COLOR, size: 14 }))
+        cell('الإجمالي', dateW, { bold: true, fill: TOTAL_BG }),
+        ...activeDepts.map((d, i) => cell(totalRowData[d.colIdx] || '', colW[i + 1], { bold: true, fill: TOTAL_BG }))
       ]
     });
 
     const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [headerRow, ...dataRows2, totR],
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: colW,
       visuallyRightToLeft: true,
-      rows: [headerRow, ...dataRows2, totR]
+      bidiVisual: true
+    });
+
+    // سطر البيانات: مسافة حوالين النقطتين زي مرفق 7 واستمارة 3
+    const metaItems = [{ label: 'المستشفى', value: HOSPITAL }, { label: 'الشهر', value: month }, { label: 'العام', value: String(year) }];
+    const metaW = Math.floor(CONTENT_W / 3);
+    const metaTable = new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA },
+      layout: 'fixed',
+      columnWidths: [metaW, metaW, CONTENT_W - 2 * metaW],
+      visuallyRightToLeft: true,
+      bidiVisual: true,
+      rows: [new TableRow({
+        children: metaItems.map(it => new TableCell({
+          width: { size: metaW, type: WidthType.DXA },
+          borders: { top: noB, bottom: bd(8), left: noB, right: noB },
+          children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            bidirectional: true,
+            spacing: Object.assign({}, LINE),
+            children: [
+              new TextRun({ text: it.label + ' : ', bold: true, font: 'Arial', size: 18, rightToLeft: true }),
+              new TextRun({ text: it.value, font: 'Arial', size: 18, rightToLeft: true })
+            ]
+          })]
+        }))
+      })]
     });
 
     sections = [{
       properties: {
         bidi: true,
         page: {
-          size: { orientation: PageOrientation.LANDSCAPE, width: convertInchesToTwip(11.69), height: convertInchesToTwip(8.27) },
-          margin: { top: 576, bottom: 576, left: 576, right: 576 }
+          size: { orientation: PageOrientation.LANDSCAPE, width: PAGE_H, height: PAGE_W },  // المكتبة بتقلب الأبعاد في الأفقي
+          margin: { top: MARG, bottom: MARG, left: MARG, right: MARG }
         }
       },
       children: [
-        hdr('وزارة الصحة والسكان – قطاع الطب الوقائي', 18),
-        hdr('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', 16),
-        new Paragraph({ text: '', bidirectional: true }),
-        hdr('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', 22),
-        new Paragraph({ text: '', bidirectional: true }),
-        metaRow([{label:'المستشفى',value:HOSPITAL},{label:'الشهر',value:month},{label:'العام',value:String(year)}]),
-        new Paragraph({ text: '', bidirectional: true }),
-        table
+        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 18, color: '333333', spacing: { after: 60 } }),
+        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 16, color: '555555', spacing: { after: 100 } }),
+        par('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', { size: 26, bold: true, spacing: { after: 100 } }),
+        metaTable,
+        new Paragraph({ spacing: { line: 20, lineRule: 'exact' }, children: [] }),
+        table,
+        new Paragraph({ spacing: { line: 20, lineRule: 'exact' }, children: [] })
       ]
     }];
   }
@@ -13118,7 +13191,7 @@ data, sheet, opts = {}) {
     sections
   });
   const _blob = await Packer.toBlob(doc);
-  return (sheet === 'mdr7' || sheet === 'isolation_rate') ? await patchDocxSection(_blob) : _blob;
+  return (sheet === 'mdr7' || sheet === 'isolation_rate' || sheet === 'patient_count') ? await patchDocxSection(_blob) : _blob;
 }
 
 async function exportAsWordDocx(data, fname) {
@@ -13354,6 +13427,164 @@ async function pdfCanvasFromHtml(html, pxW) {
   return canvas;
 }
 
+// ══ ورقة إعداد مرضى الميكروبات (مرفق 6): HTML موحّد للـPDF ══════════
+// نسخة مستقلة بنفس تصميم buildWordHTMLBySheet، مع تحكّم في حشو الصفوف
+// وحجم الخط وارتفاع السطر عشان الورقة تدخل صفحة واحدة أفقية دايماً.
+function pcSheetHTML(data, opts = {}) {
+  const month = MONTHS[currentMonth], year = currentYear;
+  const HOSPITAL = 'مستشفى المطرية التعليمي';
+  const HDR_BG = '#D9D9D9', TOTAL_BG = '#BDD7EE', ALT_BG = '#F2F2F2', BORDER = '#AAAAAA';
+  const rowPad = (opts.rowPad === undefined ? 4 : opts.rowPad);
+  const fs     = (opts.fs     === undefined ? 9 : opts.fs);
+  const lh     = (opts.lh     === undefined ? 1.5 : opts.lh);
+  const thPad  = (opts.thPad  === undefined ? 5 : opts.thPad);
+  const cmp    = !!opts.compact;                       // رأس صفحة مضغوط لو المساحة ضيقة
+  const m1 = cmp ? 9 : 10, m2 = cmp ? 8 : 9, ttl = cmp ? 13 : 14, mt = cmp ? 9 : 10;
+
+  const emph   = opts.emph || null;                    // 'shade' | 'border' | null
+  const shadeFor = (v) => { const n = Number(v) || 0; if (n <= 0) return null; if (n === 1) return '#CCCCCC'; if (n === 2) return '#A6A6A6'; return '#808080'; };
+
+  const thStyle = `background:${HDR_BG};color:#000000;font-weight:bold;padding:${thPad}pt 4pt;border:1pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:${fs}pt;line-height:${lh}`;
+  const tdStyle = (alt=false) => `background:${alt?ALT_BG:'#fff'};padding:${rowPad}pt 5pt;border:0.5pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:${fs}pt;line-height:${lh}`;
+  const totalTdStyle = `background:${TOTAL_BG};font-weight:bold;padding:${rowPad}pt 5pt;border:0.5pt solid ${BORDER};text-align:center;vertical-align:middle;font-size:${fs}pt;line-height:${lh}`;
+
+  const activeDepts = [];
+  DEPTS.forEach((d, di) => {
+    const hasData = data.rows.slice(0, 31).some(r => r[di+1] !== '' && r[di+1] !== undefined && r[di+1] !== null && r[di+1] !== 0);
+    if (hasData) activeDepts.push({ name: d, colIdx: di+1 });
+  });
+  // خلية رقم: تظليل متدرج أو حد أتخن + بولد، والخلايا الفاضية زي ما هي
+  const numCell = (v, alt) => {
+    const val = (v === undefined || v === null || v === '') ? '' : v;
+    let st = tdStyle(alt);
+    if (emph && val !== '' && Number(val) > 0) {
+      if (emph === 'shade') st += `;background:${shadeFor(val)};font-weight:bold`;
+      else                  st += `;border:1.5pt solid #000000;font-weight:bold`;
+    }
+    return `<td style="${st}">${val}</td>`;
+  };
+  const theadCols = activeDepts.map(d => `<th style="${thStyle}">${d.name}</th>`).join('');
+  const dayRows = data.rows.slice(0, 31).map((r, ri) => {
+    const cells = activeDepts.map(d => numCell(r[d.colIdx], ri%2===1)).join('');
+    return `<tr><td style="${tdStyle(ri%2===1)}">${ri+1}</td>${cells}</tr>`;
+  }).join('');
+  const totalRowData = data.rows[data.rows.length - 1];
+  const totalCells = activeDepts.map(d => `<td style="${totalTdStyle}">${totalRowData[d.colIdx]||''}</td>`).join('');
+  const table = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr>
+      <th style="${thStyle};width:6%">التاريخ</th>${theadCols}
+    </tr></thead>
+    <tbody>${dayRows}
+      <tr><td style="${totalTdStyle}">الإجمالي</td>${totalCells}</tr>
+    </tbody>
+  </table>`;
+  const header = `
+    <div style="text-align:center;margin-bottom:4pt;font-size:${m1}pt;font-weight:normal;color:#333">وزارة الصحة والسكان – قطاع الطب الوقائي</div>
+    <div style="text-align:center;margin-bottom:6pt;font-size:${m2}pt;color:#555">الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى</div>
+    <div style="text-align:center;font-size:${ttl}pt;font-weight:bold;color:#000;margin-bottom:6pt">استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات</div>`;
+  const metaCells = [{label:'المستشفى',value:HOSPITAL},{label:'الشهر',value:month},{label:'العام',value:String(year)}]
+    .map(it => `<td style="border-bottom:1pt solid ${BORDER};padding:4pt 6pt;text-align:center;font-size:${mt}pt"><strong>${it.label} :</strong> ${it.value}</td>`).join('');
+  const meta = `<table style="width:100%;border-collapse:collapse;margin-bottom:6pt"><tr>${metaCells}</tr></table>`;
+  return header + meta + table;
+}
+
+// ══ PDF ورقة إعداد المرضى: صفحة واحدة أفقية دايماً ═══════════════════
+function pcWrapHtml(tableHTML, pxW, fs, lh) {
+  const FONT = "'Tahoma','Arial',sans-serif";
+  return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+<style>
+  *{box-sizing:border-box;font-family:${FONT}}
+  html,body{margin:0;padding:0;background:#fff;width:${pxW}px;font-family:${FONT};font-size:${fs}pt;line-height:${lh};direction:rtl;color:#000}
+  table{border-collapse:collapse}
+</style></head>
+<body style="margin:0;padding:0">${tableHTML}</body></html>`;
+}
+
+// قياس عرض كل عمود من نفس HTML الـPDF (بالبكسل) — مصدر واحد لعروض أعمدة الوورد
+async function pcMeasureCols(html, pxW) {
+  const { iframe, url } = await pdfLoadIframe(html, pxW, 1400);
+  const doc2 = iframe.contentDocument, bodyEl = doc2.body;
+  try { await doc2.fonts.ready; } catch(_) {}
+  await new Promise(r => setTimeout(r, 150));
+  const tables = [...doc2.querySelectorAll('table')];
+  const tbl = tables.sort((a, b) => b.rows.length - a.rows.length)[0] || null;
+  const ths = tbl ? [...tbl.querySelectorAll('thead th')] : [];
+  const out = {
+    cols: ths.map(th => th.getBoundingClientRect().width),
+    scrollW: bodyEl.scrollWidth,
+    scrollH: bodyEl.scrollHeight
+  };
+  document.body.removeChild(iframe); URL.revokeObjectURL(url);
+  return out;
+}
+
+// تخطيط الورقة: أكبر خط ممكن + أكبر حشو ممكن بحيث تدخل صفحة واحدة، مع عروض الأعمدة الحقيقية
+async function pcLayout(data, opts = {}) {
+  const emph = opts.emph || null;
+  const pageW = 297, pageH = 210;              // A4 landscape (mm)
+  const marginX = 6, marginY = 6;              // هوامش الطباعة (mm)
+  const usableW = pageW - marginX * 2;         // 285mm
+  const usableH = pageH - marginY * 2;         // 198mm
+  const pxW = Math.round(usableW * 3.7795);    // 1077px @96dpi → 1px = 1px
+
+  const cands = [
+    { label: 'A', fs: 9,   lh: 1.5,  thPad: 5, compact: false },
+    { label: 'B', fs: 9,   lh: 1.35, thPad: 4, compact: false },
+    { label: 'C', fs: 9,   lh: 1.25, thPad: 3, compact: true  },
+    { label: 'C2', fs: 9,  lh: 1.2,  thPad: 3, compact: true  },
+    { label: 'D', fs: 9,   lh: 1.15, thPad: 2, compact: true  },
+    { label: 'E', fs: 8.5, lh: 1.25, thPad: 3, compact: true  },
+    { label: 'F', fs: 8,   lh: 1.3,  thPad: 3, compact: true  },
+    { label: 'G', fs: 7.5, lh: 1.3,  thPad: 2, compact: true  }
+  ];
+  // القياس حقيقي على نفس الـHTML: ارتفاع المحتوى الفعلي + عروض الأعمدة، من غير تقديرات
+  let chosen = null, last = null;
+  for (const c of cands) {
+    for (const pad of [4, 2, 1]) {
+      const o = { ...c, rowPad: pad, emph };
+      const mc = await pcMeasureCols(pcWrapHtml(pcSheetHTML(data, o), pxW, c.fs, c.lh), pxW);
+      const pxPerMm = (mc.scrollW || pxW) / usableW;
+      const hMm = mc.scrollH / pxPerMm;
+      last = { o, mc, pxPerMm, hMm };
+      if (hMm <= usableH) { chosen = last; break; }
+    }
+    if (chosen) break;
+  }
+  if (!chosen) {
+    chosen = last;
+    console.warn('PC: المحتوى أطول من الصفحة حتى بأصغر خط — هيتصغّر للصفحة');
+  }
+  return {
+    opts: chosen.o, pxW, marginX, marginY, usableW, usableH,
+    colPx: chosen.mc.cols, scrollW: chosen.mc.scrollW || pxW,
+    stats: {
+      label: chosen.o.label, emph, fs: chosen.o.fs, lh: chosen.o.lh, rowPad: chosen.o.rowPad, thPad: chosen.o.thPad, compact: chosen.o.compact,
+      marginX, marginY, usableW: +usableW.toFixed(1), usableH: +usableH.toFixed(1),
+      tableW_mm: +((chosen.mc.scrollW || pxW) / chosen.pxPerMm).toFixed(1),
+      tableH_mm: +chosen.hMm.toFixed(1),
+      fits: chosen.hMm <= usableH
+    }
+  };
+}
+
+async function buildPatientCountPDF(data) {
+  const { jsPDF } = window.jspdf;
+  const L = await pcLayout(data, { emph: 'shade' });
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const html = pcWrapHtml(pcSheetHTML(data, L.opts), L.pxW, L.opts.fs, L.opts.lh);
+  const canvas = await pdfCanvasFromHtml(html, L.pxW);
+  const imgData = canvas.toDataURL('image/jpeg', 0.94);
+
+  let rW = L.usableW, rH = L.usableW / (canvas.width / canvas.height);
+  if (rH > L.usableH) { const k = L.usableH / rH; rH = L.usableH; rW = L.usableW * k; }
+  pdf.addImage(imgData, 'JPEG', L.marginX + (L.usableW - rW) / 2, L.marginY, rW, rH);
+  L.stats.scaledToFit = rW < L.usableW - 0.05;
+  console.log('PC-PDF', JSON.stringify(L.stats));
+  window.__PCSTATS = L.stats;
+  return pdf.output('blob');
+}
+
 // ── دالة مشتركة لبناء PDF Blob من نفس HTML الـ Word ────────
 async function buildPDFBlob(data, sheet) {
   const isLandscape = (sheet === 'mdr_sheet' || sheet === 'patient_count');
@@ -13366,6 +13597,9 @@ async function buildPDFBlob(data, sheet) {
 
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ orientation: isLandscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+
+  // ── إعداد مرضى الميكروبات: صفحة واحدة أفقية دايماً ──
+  if (sheet === 'patient_count') return buildPatientCountPDF(data);
 
   // ── مرفق 7: صفحة واحدة دايماً، بتصغير حشو الخلايا لو الأقسام زادت ──
   if (sheet === 'mdr7') {
