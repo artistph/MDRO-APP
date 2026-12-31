@@ -13006,25 +13006,30 @@ data, sheet, opts = {}) {
 
   // ─────────── اعداد مرضى الميكروبات ───────────
   else if (sheet === 'patient_count') {
-    // نسخة طبق الأصل من الـPDF: نفس المقاس الأفقي والهوامش وعرض الأعمدة والتظليل المتدرج
+    // نسخة من الـPDF بارتفاعات صفوف ثابتة (exact) — عشان وورد ما يمدّش الصفوف فتطلع صفحتين
     const TW = 56.6929;                          // twips لكل مم
     const PAGE_W = 16838, PAGE_H = 11906;        // A4 أفقي (297×210 مم)
     const MARG = Math.round(6 * TW);             // 340 twips = 6 مم زي الـPDF
+    const HF   = 200;                            // مسافة الرأس/التذييل أقل من الهامش وإلا وورد يزوّد المساحة
     const CONTENT_W = PAGE_W - 2 * MARG;         // 16158 twips = 285 مم
+    const BODY_H = PAGE_H - 2 * MARG;            // 11226 twips = 198 مم
     const HDR_BG = 'D9D9D9', TOTAL_BG = 'BDD7EE', ALT_BG = 'F2F2F2', BORDER = 'AAAAAA';
     const bd = (sz) => ({ style: BorderStyle.SINGLE, size: sz, color: BORDER });
     const brdH = { top: bd(8), bottom: bd(8), left: bd(8), right: bd(8) };
     const brdD = { top: bd(4), bottom: bd(4), left: bd(4), right: bd(4) };
     const noB = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
     const shadeFor = (v) => { const n = Number(v) || 0; if (n <= 0) return null; if (n === 1) return 'CCCCCC'; if (n === 2) return 'A6A6A6'; return '808080'; };
-    const LINE = { line: 225, lineRule: 'auto', before: 0, after: 0 };   // 9pt × 1.25
+
+    // ارتفاعات ثابتة (twips) — 640 رأس / 258 صف / 360 إجمالي
+    const H_HDR = 640, H_ROW = 258, H_TOT = 360;
+    const L_TXT = { line: 200, lineRule: 'exact', before: 0, after: 0 };   // سطر 10pt ثابت
 
     const activeDepts = [];
     DEPTS.forEach((d, di) => {
       const hasData = data.rows.slice(0, 31).some(r => r[di+1] !== '' && r[di+1] !== undefined && r[di+1] !== null && r[di+1] !== 0);
       if (hasData) activeDepts.push({ name: d, colIdx: di+1 });
     });
-    // عروض الأعمدة من نفس تخطيط الـPDF بالظبط (قياس حقيقي على نفس الـHTML)
+    // عروض الأعمدة من نفس تخطيط الـPDF (قياس حقيقي على نفس الـHTML)
     const LAY = await pcLayout(data, { emph: 'shade' });
     const mmPerPx = LAY.usableW / LAY.scrollW;
     const colW = LAY.colPx.map(px => Math.round(px * mmPerPx * TW));
@@ -13035,7 +13040,9 @@ data, sheet, opts = {}) {
     const par = (text, o = {}) => new Paragraph({
       alignment: AlignmentType.CENTER,
       bidirectional: true,
-      spacing: Object.assign({}, LINE, o.spacing || {}),
+      snapToGrid: false,
+      contextualSpacing: true,
+      spacing: Object.assign({}, L_TXT, o.spacing || {}),
       children: [new TextRun({
         text: String(text === undefined || text === null ? '' : text),
         font: 'Tahoma', size: o.size || 18, bold: !!o.bold,
@@ -13047,13 +13054,14 @@ data, sheet, opts = {}) {
       shading: o.fill ? { type: ShadingType.CLEAR, color: 'auto', fill: o.fill } : undefined,
       borders: o.hdr ? brdH : brdD,
       verticalAlign: VerticalAlign.CENTER,
-      margins: { top: 20, bottom: 20, left: o.hdr ? 80 : 100, right: o.hdr ? 80 : 100 },
+      margins: { top: 0, bottom: 0, left: o.hdr ? 80 : 100, right: o.hdr ? 80 : 100 },
       children: [par(text, Object.assign({ num: /^\s*\d+\s*$/.test(String(text === undefined || text === null ? '' : text)) }, o))]
     });
 
     const headerRow = new TableRow({
       tableHeader: true,
-      height: { value: 460, rule: HeightRule.ATLEAST },
+      cantSplit: true,
+      height: { value: H_HDR, rule: HeightRule.EXACT },
       children: [
         cell('التاريخ', dateW, { bold: true, fill: HDR_BG, hdr: true }),
         ...activeDepts.map((d, i) => cell(d.name, colW[i + 1], { bold: true, fill: HDR_BG, hdr: true }))
@@ -13061,7 +13069,8 @@ data, sheet, opts = {}) {
     });
 
     const dataRows2 = data.rows.slice(0, 31).map((r, ri) => new TableRow({
-      height: { value: 280, rule: HeightRule.ATLEAST },
+      cantSplit: true,
+      height: { value: H_ROW, rule: HeightRule.EXACT },
       children: [
         cell(ri + 1, dateW, { fill: ri % 2 === 1 ? ALT_BG : 'FFFFFF' }),
         ...activeDepts.map((d, i) => {
@@ -13078,7 +13087,8 @@ data, sheet, opts = {}) {
 
     const totalRowData = data.rows[data.rows.length - 1];
     const totR = new TableRow({
-      height: { value: 408, rule: HeightRule.ATLEAST },
+      cantSplit: true,
+      height: { value: H_TOT, rule: HeightRule.EXACT },
       children: [
         cell('الإجمالي', dateW, { bold: true, fill: TOTAL_BG }),
         ...activeDepts.map((d, i) => cell(totalRowData[d.colIdx] || '', colW[i + 1], { bold: true, fill: TOTAL_BG }))
@@ -13104,38 +13114,48 @@ data, sheet, opts = {}) {
       visuallyRightToLeft: true,
       bidiVisual: true,
       rows: [new TableRow({
+        cantSplit: true,
+        height: { value: 200, rule: HeightRule.EXACT },
         children: metaItems.map(it => new TableCell({
           width: { size: metaW, type: WidthType.DXA },
           borders: { top: noB, bottom: bd(8), left: noB, right: noB },
+          margins: { top: 0, bottom: 0, left: 100, right: 100 },
           children: [new Paragraph({
             alignment: AlignmentType.CENTER,
             bidirectional: true,
-            spacing: Object.assign({}, LINE),
+            snapToGrid: false,
+            contextualSpacing: true,
+            spacing: Object.assign({}, L_TXT),
             children: [
-              new TextRun({ text: it.label + ' : ', bold: true, font: 'Arial', size: 18, rightToLeft: true }),
-              new TextRun({ text: it.value, font: 'Arial', size: 18, rightToLeft: true })
+              new TextRun({ text: it.label + ' : ', bold: true, font: 'Tahoma', size: 18, rightToLeft: true }),
+              new TextRun({ text: it.value, font: 'Tahoma', size: 18, rightToLeft: true })
             ]
           })]
         }))
       })]
     });
 
+    // إجمالي ارتفاع المحتوى بالـtwips — لازم يفضل ≤ 180 مم (10200) عشان هامش أمان لوورد
+    const TOTAL_H = 220 + 40 + 200 + 40 + 320 + 60 + 200 + 20 + H_HDR + 31 * H_ROW + H_TOT + 20;
+    console.log('PC-DOCX', JSON.stringify({ totalTw: TOTAL_H, totalMm: +(TOTAL_H / TW).toFixed(1), bodyMm: +(BODY_H / TW).toFixed(1) }));
+    window.__PCDOCX = { totalTw: TOTAL_H, totalMm: +(TOTAL_H / TW).toFixed(1), bodyMm: +(BODY_H / TW).toFixed(1), headerTw: H_HDR, rowTw: H_ROW, totalRowTw: H_TOT };
+
     sections = [{
       properties: {
         bidi: true,
         page: {
           size: { orientation: PageOrientation.LANDSCAPE, width: PAGE_H, height: PAGE_W },  // المكتبة بتقلب الأبعاد في الأفقي
-          margin: { top: MARG, bottom: MARG, left: MARG, right: MARG }
+          margin: { top: MARG, bottom: MARG, left: MARG, right: MARG, header: HF, footer: HF, gutter: 0 }
         }
       },
       children: [
-        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 18, color: '333333', spacing: { after: 60 } }),
-        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 16, color: '555555', spacing: { after: 100 } }),
-        par('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', { size: 26, bold: true, spacing: { after: 100 } }),
+        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 18, color: '333333', spacing: { line: 220, lineRule: 'exact', before: 0, after: 40 } }),
+        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 16, color: '555555', spacing: { line: 200, lineRule: 'exact', before: 0, after: 40 } }),
+        par('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', { size: 26, bold: true, spacing: { line: 320, lineRule: 'exact', before: 0, after: 60 } }),
         metaTable,
-        new Paragraph({ spacing: { line: 20, lineRule: 'exact' }, children: [] }),
+        new Paragraph({ spacing: { line: 20, lineRule: 'exact', before: 0, after: 0 }, snapToGrid: false, children: [] }),
         table,
-        new Paragraph({ spacing: { line: 20, lineRule: 'exact' }, children: [] })
+        new Paragraph({ spacing: { line: 20, lineRule: 'exact', before: 0, after: 0 }, snapToGrid: false, children: [] })
       ]
     }];
   }
