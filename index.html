@@ -13021,8 +13021,8 @@ data, sheet, opts = {}) {
     const shadeFor = (v) => { const n = Number(v) || 0; if (n <= 0) return null; if (n === 1) return 'CCCCCC'; if (n === 2) return 'A6A6A6'; return '808080'; };
 
     // ارتفاعات ثابتة (twips) — 640 رأس / 258 صف / 360 إجمالي
-    const H_HDR = 640, H_ROW = 258, H_TOT = 360;
-    const L_TXT = { line: 200, lineRule: 'exact', before: 0, after: 0 };   // سطر 10pt ثابت
+    const H_HDR = 600, H_ROW = 250, H_TOT = 340;
+    const L_TXT = { line: 190, lineRule: 'exact', before: 0, after: 0 };   // سطر 9.5pt ثابت
 
     const activeDepts = [];
     DEPTS.forEach((d, di) => {
@@ -13136,7 +13136,7 @@ data, sheet, opts = {}) {
     });
 
     // إجمالي ارتفاع المحتوى بالـtwips — لازم يفضل ≤ 180 مم (10200) عشان هامش أمان لوورد
-    const TOTAL_H = 220 + 40 + 200 + 40 + 320 + 60 + 200 + 20 + H_HDR + 31 * H_ROW + H_TOT + 20;
+    const TOTAL_H = 200 + 20 + 180 + 20 + 300 + 40 + 200 + 20 + H_HDR + 31 * H_ROW + H_TOT + 20;
     console.log('PC-DOCX', JSON.stringify({ totalTw: TOTAL_H, totalMm: +(TOTAL_H / TW).toFixed(1), bodyMm: +(BODY_H / TW).toFixed(1) }));
     window.__PCDOCX = { totalTw: TOTAL_H, totalMm: +(TOTAL_H / TW).toFixed(1), bodyMm: +(BODY_H / TW).toFixed(1), headerTw: H_HDR, rowTw: H_ROW, totalRowTw: H_TOT };
 
@@ -13149,9 +13149,9 @@ data, sheet, opts = {}) {
         }
       },
       children: [
-        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 18, color: '333333', spacing: { line: 220, lineRule: 'exact', before: 0, after: 40 } }),
-        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 16, color: '555555', spacing: { line: 200, lineRule: 'exact', before: 0, after: 40 } }),
-        par('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', { size: 26, bold: true, spacing: { line: 320, lineRule: 'exact', before: 0, after: 60 } }),
+        par('وزارة الصحة والسكان – قطاع الطب الوقائي', { size: 18, color: '333333', spacing: { line: 200, lineRule: 'exact', before: 0, after: 20 } }),
+        par('الإدارة المركزية للشئون الوقائية – الإدارة العامة لمكافحة العدوى', { size: 16, color: '555555', spacing: { line: 180, lineRule: 'exact', before: 0, after: 20 } }),
+        par('استمارة جمع أعداد مرضى الميكروبات المقاومة لمضادات الميكروبات', { size: 26, bold: true, spacing: { line: 300, lineRule: 'exact', before: 0, after: 40 } }),
         metaTable,
         new Paragraph({ spacing: { line: 20, lineRule: 'exact', before: 0, after: 0 }, snapToGrid: false, children: [] }),
         table,
