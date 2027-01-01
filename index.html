@@ -2293,6 +2293,22 @@ function v2WritePrev(key, map) { try { localStorage.setItem(v2PrevKey(key), JSON
 async function v2WriteCase(c, monthIndex) {
   const ref = dbCompat.collection(MDRO_CASE_COLL).doc(String(c.id));
   const now = Date.now();
+  const plainPayload = () => {
+    const lf = {}, lft = {};
+    Object.keys(c).forEach(k => { if (k === '_ft') return; lf[k] = c[k]; lft[k] = (c._ft && c._ft[k]) || now; });
+    return { id: c.id, monthIndex, dept: lf.dept || '', updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f: lf, ft: lft };
+  };
+  // أوفلاين: المعاملة ما بتكملش من غير شبكة. الكتابة العادية بتتحفظ محليًا (persistence)
+  // وتتبعت لوحدها لما الشبكة ترجع، ودمج الحقول بيحصل وقتها بمقارنة f و ft.
+  if (!MdrSync.isOnline()) { await ref.set(plainPayload(), { merge: true }); return; }
+  try {
+    await v2WriteCaseTx(ref, c, monthIndex, now);
+  } catch (e) {
+    console.warn('[V2] transaction failed, falling back to merge write', e && (e.code || e.message));
+    await ref.set(plainPayload(), { merge: true });
+  }
+}
+async function v2WriteCaseTx(ref, c, monthIndex, now) {
   await dbCompat.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const remote = snap.exists ? (snap.data() || {}) : null;
@@ -2322,7 +2338,7 @@ async function v2WriteCase(c, monthIndex) {
 // دفع مصفوفة حالات الشهر: بس اللي اتغير، وحذف اللي اختفى
 async function v2PushCases(key, cases) {
   const mi = v2MonthIndex(key);
-  if (mi == null || !dbCompat || !MdrSync.canWrite() || !MdrSync.isOnline()) return false;
+  if (mi == null || !dbCompat || !MdrSync.canWrite()) return false;
   const prev = v2ReadPrev(key);
   const next = {};
   let changed = 0;
@@ -2354,6 +2370,20 @@ function v2ChangedKeys(oldObj, newObj) {
 async function v2WriteProfile(caseId, prof, monthIndex, changedKeys) {
   const ref = dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId));
   const now = Date.now();
+  const plainPayload = () => {
+    const lf = {}, lft = {};
+    Object.keys(prof).forEach(k => { lf[k] = prof[k]; lft[k] = now; });
+    return { id: String(caseId), monthIndex, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f: lf, ft: lft };
+  };
+  if (!MdrSync.isOnline()) { await ref.set(plainPayload(), { merge: true }); return; }
+  try {
+    await v2WriteProfileTx(ref, caseId, prof, monthIndex, changedKeys, now);
+  } catch (e) {
+    console.warn('[V2] prof transaction failed, falling back to merge write', e && (e.code || e.message));
+    await ref.set(plainPayload(), { merge: true });
+  }
+}
+async function v2WriteProfileTx(ref, caseId, prof, monthIndex, changedKeys, now) {
   await dbCompat.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const remote = snap.exists ? (snap.data() || {}) : null;
@@ -2379,7 +2409,7 @@ async function v2WriteProfile(caseId, prof, monthIndex, changedKeys) {
 }
 async function v2PushProfiles(key, profiles) {
   const mi = v2MonthIndex(key);
-  if (mi == null || !dbCompat || !MdrSync.canWrite() || !MdrSync.isOnline()) return false;
+  if (mi == null || !dbCompat || !MdrSync.canWrite()) return false;
   const prev = v2ReadPrev(key);
   const next = {};
   let changed = 0;
