@@ -2342,6 +2342,87 @@ async function v2PushCases(key, cases) {
   return changed;
 }
 
+
+// ── بروفايلات العزل: مستند لكل بروفايل، دمج على مستوى الحقل ──
+function v2ChangedKeys(oldObj, newObj) {
+  const set = new Set();
+  const a = oldObj || {}, b = newObj || {};
+  Object.keys(b).forEach(k => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) set.add(k); });
+  Object.keys(a).forEach(k => { if (!(k in b)) set.add(k); });
+  return set;
+}
+async function v2WriteProfile(caseId, prof, monthIndex, changedKeys) {
+  const ref = dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId));
+  const now = Date.now();
+  await dbCompat.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const remote = snap.exists ? (snap.data() || {}) : null;
+    const rf = (remote && remote.f) || {};
+    const rft = (remote && remote.ft) || {};
+    const outF = Object.assign({}, rf);
+    const outFt = Object.assign({}, rft);
+    Object.keys(prof).forEach(k => {
+      const lf = changedKeys.has(k) ? now : (rft[k] || 0);
+      if (!(k in rf) || lf >= (rft[k] || 0)) { outF[k] = prof[k]; outFt[k] = lf; }
+    });
+    Object.keys(rf).forEach(k => {
+      if (!(k in prof) && changedKeys.has(k)) { delete outF[k]; delete outFt[k]; }
+    });
+    tx.set(ref, {
+      id: String(caseId),
+      monthIndex,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      f: outF,
+      ft: outFt
+    });
+  });
+}
+async function v2PushProfiles(key, profiles) {
+  const mi = v2MonthIndex(key);
+  if (mi == null || !dbCompat || !MdrSync.canWrite() || !MdrSync.isOnline()) return false;
+  const prev = v2ReadPrev(key);
+  const next = {};
+  let changed = 0;
+  for (const caseId of Object.keys(profiles || {})) {
+    const prof = profiles[caseId] || {};
+    const serial = JSON.stringify(prof);
+    next[caseId] = serial;
+    if (prev[caseId] !== serial) {
+      const old = prev[caseId] ? JSON.parse(prev[caseId]) : null;
+      await v2WriteProfile(caseId, prof, mi, v2ChangedKeys(old, prof));
+      changed++;
+    }
+  }
+  for (const caseId of Object.keys(prev)) {
+    if (!(caseId in next)) {
+      try { await dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId)).delete(); } catch (e) { console.warn('[V2] prof delete failed', caseId, e); }
+      changed++;
+    }
+  }
+  v2WritePrev(key, next);
+  return changed;
+}
+function v2ListenProfiles() {
+  if (!MDRO_SYNC_V2 || !dbCompat || !MdrSync.canRead()) return null;
+  const mi = currentYear * 12 + currentMonth;
+  return dbCompat.collection(MDRO_PROF_COLL).where('monthIndex', '==', mi)
+    .onSnapshot(snap => {
+      const key = storageKey(currentYear, currentMonth, 'iso_profiles');
+      const all = load(key, {}) || {};
+      let dirty = false;
+      snap.docChanges().forEach(ch => {
+        const d = ch.doc.data() || {};
+        if (ch.type === 'removed') { if (all[d.id]) { delete all[d.id]; dirty = true; } return; }
+        const p = d.f || {};
+        if (JSON.stringify(all[d.id]) !== JSON.stringify(p)) { all[d.id] = p; dirty = true; }
+      });
+      if (dirty) {
+        try { localStorage.setItem(key, JSON.stringify(all)); } catch (e) {}
+        try { if (typeof mdroRenderIso === 'function') mdroRenderIso(); } catch (e) {}
+      }
+    }, err => { console.warn('[V2] prof listener error', err); });
+}
+
 // استماع لحظي لمستندات حالات الشهر
 function v2ListenCases() {
   if (!MDRO_SYNC_V2 || !dbCompat || !MdrSync.canRead()) return null;
@@ -3062,7 +3143,7 @@ const MdrSync = {
 
   /** استماع لحظي على نافذة الساخن فقط — الأرشيف لا يُستمع له */
   startListening() {
-    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) { try { v2ListenCases(); } catch (e) { console.warn('[V2] listen failed', e); } }
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) { try { v2ListenCases(); } catch (e) { console.warn('[V2] listen failed', e); } try { v2ListenProfiles(); } catch (e) { console.warn('[V2] prof listen failed', e); } }
     if (this._listeners || !this.canRead() || !this.isOnline()) { console.warn('[SYNC] startListening skipped', !!this._listeners, this.canRead(), this.isOnline()); return; }
     if (Date.now() < this._listenRetryAt) return;
     let sub = null;
@@ -5788,6 +5869,13 @@ function save(key, data) {
     try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
     v2PushCases(key, data).then(n => { if (n) console.log('[V2] pushed', n, 'case doc(s)'); })
       .catch(e => console.warn('[V2] push failed', e && (e.code || e.message)));
+    try { schedulePull(); } catch (e) {}
+    return;
+  }
+  if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2 && /_iso_profiles$/.test(key) && data && typeof data === 'object') {
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+    v2PushProfiles(key, data).then(n => { if (n) console.log('[V2] pushed', n, 'profile doc(s)'); })
+      .catch(e => console.warn('[V2] prof push failed', e && (e.code || e.message)));
     try { schedulePull(); } catch (e) {}
     return;
   }
