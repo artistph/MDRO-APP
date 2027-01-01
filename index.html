@@ -2135,6 +2135,11 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
     // فيظهر Firestore "unavailable" رغم أن الدخول والصلاحيات سليمة.
     // فرض Long polling يجعل القراءة/المزامنة تمشي عبر HTTP بدل القناة المحجوبة.
     try { dbCompat.settings({ experimentalForceLongPolling: true }); } catch(e) { console.warn('Firestore long polling:', e); }
+    // v2: حفظ محلي حقيقي — الكتابات الأوفلاين تتخزن في IndexedDB وتُرسل لوحدها بعد كده
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) {
+      try { await dbCompat.enableIndexedDbPersistence(); console.log('[V2] persistence ON'); }
+      catch (e) { console.warn('[V2] persistence failed (multi-tab?)', e && e.code); }
+    }
     sessionAuth = firebase.auth(firebase.app());
     // 🔧 FIX: تثبيت الجلسة في localStorage — تفضل بعد إغلاق التبويب
     // ملاحظة: تغيير الـpersistence لا ينقل جلسة قائمة — المستخدمون محتاجين خروج/دخول مرة واحدة بعد النشر
@@ -2264,6 +2269,103 @@ async function initFirebase() {
 // مفاتيح البيانات: mdro_YEAR_MONTH_cases|stay|iso|iso_profiles + mdro_incomplete_YEAR_MONTH
 // ═══════════════════════════════════════════════════════════════
 const MDRO_SYNC_RE = /^mdro_(\d+_\d+_(cases|stay|iso|iso_profiles)|incomplete_\d+_\d+)$/;
+
+// ═══════════════════════════════════════════════════════════════
+// MDR Sync v2 — مستند لكل حالة + persistence بتاع فايرستور
+// التصميم: مفيش طابور، مفيش إعادة محاولة يدوية، مفيش أعلام فشل.
+// فايرستور بيحفظ الكتابات أوفلاين ويعيد إرسالها؛ والدمج على مستوى الحقل
+// بيحصل في transaction على مستند الحالة نفسه.
+// ═══════════════════════════════════════════════════════════════
+const MDRO_SYNC_V2 = false;                 // يُفعّل بعد اختبار الشهر التجريبي
+const MDRO_CASE_COLL = 'mdro_cases';
+const MDRO_PROF_COLL = 'mdro_iso_profiles';
+const MDRO_V2_PREV = 'mdro_v2_prev_';
+
+function v2MonthIndex(key) {
+  const m = /^mdro_(\d{4})_(\d{1,2})_(cases|iso_profiles)$/.exec(key || '');
+  return m ? (parseInt(m[1], 10) * 12 + parseInt(m[2], 10)) : null;
+}
+function v2PrevKey(key) { return MDRO_V2_PREV + key; }
+function v2ReadPrev(key) { try { return JSON.parse(localStorage.getItem(v2PrevKey(key)) || '{}'); } catch (e) { return {}; } }
+function v2WritePrev(key, map) { try { localStorage.setItem(v2PrevKey(key), JSON.stringify(map)); } catch (e) {} }
+
+// دمج حقول حالة واحدة: الحقل الأحدث زمنياً يكسب، والباقي يتحفظ
+async function v2WriteCase(c, monthIndex) {
+  const ref = dbCompat.collection(MDRO_CASE_COLL).doc(String(c.id));
+  const now = Date.now();
+  await dbCompat.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const remote = snap.exists ? (snap.data() || {}) : null;
+    const remoteFields = (remote && remote.f) || {};
+    const remoteFt = (remote && remote.ft) || {};
+    const localFields = {};
+    const localFt = {};
+    Object.keys(c).forEach(k => { localFields[k] = c[k]; localFt[k] = (c._ft && c._ft[k]) || now; });
+    const outFields = Object.assign({}, remoteFields);
+    const outFt = Object.assign({}, remoteFt);
+    Object.keys(localFields).forEach(k => {
+      const lf = localFt[k] || 0;
+      const rf = remoteFt[k] || 0;
+      if (!(k in remoteFields) || lf >= rf) { outFields[k] = localFields[k]; outFt[k] = lf; }
+    });
+    tx.set(ref, {
+      id: c.id,
+      monthIndex,
+      dept: outFields.dept || '',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      f: outFields,
+      ft: outFt
+    });
+  });
+}
+
+// دفع مصفوفة حالات الشهر: بس اللي اتغير، وحذف اللي اختفى
+async function v2PushCases(key, cases) {
+  const mi = v2MonthIndex(key);
+  if (mi == null || !dbCompat || !MdrSync.canWrite() || !MdrSync.isOnline()) return false;
+  const prev = v2ReadPrev(key);
+  const next = {};
+  let changed = 0;
+  for (const c of cases) {
+    const id = String(c.id);
+    const serial = JSON.stringify(c);
+    next[id] = serial;
+    if (prev[id] !== serial) { await v2WriteCase(c, mi); changed++; }
+  }
+  for (const id of Object.keys(prev)) {
+    if (!(id in next)) {
+      try { await dbCompat.collection(MDRO_CASE_COLL).doc(id).delete(); } catch (e) { console.warn('[V2] delete failed', id, e); }
+      changed++;
+    }
+  }
+  v2WritePrev(key, next);
+  return changed;
+}
+
+// استماع لحظي لمستندات حالات الشهر
+function v2ListenCases() {
+  if (!MDRO_SYNC_V2 || !dbCompat || !MdrSync.canRead()) return null;
+  const mi = currentYear * 12 + currentMonth;
+  return dbCompat.collection(MDRO_CASE_COLL).where('monthIndex', '==', mi)
+    .onSnapshot(snap => {
+      const key = storageKey(currentYear, currentMonth, 'cases');
+      let cases = getCases(currentYear, currentMonth) || [];
+      let dirty = false;
+      snap.docChanges().forEach(ch => {
+        const d = ch.doc.data() || {};
+        const c = Object.assign({}, d.f || {}, { id: d.id });
+        const idx = cases.findIndex(x => String(x.id) === String(d.id));
+        if (ch.type === 'removed') { if (idx >= 0) { cases.splice(idx, 1); dirty = true; } return; }
+        if (idx >= 0) { cases[idx] = c; dirty = true; } else { cases.push(c); dirty = true; }
+      });
+      if (dirty) {
+        cases.sort((a, b) => Number(a.id) - Number(b.id));
+        localStorage.setItem(key, JSON.stringify(cases));
+        try { mdroRender(); } catch (e) {}
+      }
+    }, err => { console.warn('[V2] listener error', err); });
+}
+
 
 const MdrSync = {
   pendingKey: 'mdro_pending_writes',
@@ -2960,6 +3062,7 @@ const MdrSync = {
 
   /** استماع لحظي على نافذة الساخن فقط — الأرشيف لا يُستمع له */
   startListening() {
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) { try { v2ListenCases(); } catch (e) { console.warn('[V2] listen failed', e); } }
     if (this._listeners || !this.canRead() || !this.isOnline()) { console.warn('[SYNC] startListening skipped', !!this._listeners, this.canRead(), this.isOnline()); return; }
     if (Date.now() < this._listenRetryAt) return;
     let sub = null;
@@ -5680,6 +5783,14 @@ const RISK_FACTORS = ['سكري','ضغط','كلى','كبد','مناعي','سكر
 function storageKey(year, month, type) { return `mdro_${year}_${month}_${type}`; }
 function save(key, data) {
   try { if (typeof FSMeter !== 'undefined') FSMeter.markSave(key); } catch (e) {}
+  // v2: الحالات بتتكتب مستند لكل حالة — مفيش طابور ولا إعادة محاولة يدوية
+  if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2 && /_cases$/.test(key) && Array.isArray(data) && data.length) {
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+    v2PushCases(key, data).then(n => { if (n) console.log('[V2] pushed', n, 'case doc(s)'); })
+      .catch(e => console.warn('[V2] push failed', e && (e.code || e.message)));
+    try { schedulePull(); } catch (e) {}
+    return;
+  }
   // بيانات فاضية → حذف صريح (مانifest) عشان التزامن على كل الأجهزة
   const _isEmpty = (Array.isArray(data) && data.length === 0) || (typeof data === 'object' && !Array.isArray(data) && data !== null && Object.keys(data).length === 0);
   if (_isEmpty) {
