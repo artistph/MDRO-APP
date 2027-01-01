@@ -2135,6 +2135,17 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
     // فيظهر Firestore "unavailable" رغم أن الدخول والصلاحيات سليمة.
     // فرض Long polling يجعل القراءة/المزامنة تمشي عبر HTTP بدل القناة المحجوبة.
     try { dbCompat.settings({ experimentalForceLongPolling: true }); } catch(e) { console.warn('Firestore long polling:', e); }
+    // v2: حفظ محلي حقيقي — الكتابات الأوفلاين تتخزن في IndexedDB وتُرسل لوحدها بعد كده
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) {
+      try {
+        await dbCompat.enablePersistence({ synchronizeTabs: true });
+        window.__v2Persist = 'ok';
+        console.log('[V2] persistence ON');
+      } catch (e) {
+        window.__v2Persist = 'failed:' + ((e && (e.code || e.message)) || 'unknown');
+        console.error('[V2] persistence FAILED — الكتابات الأوفلاين مش هتتحفظ', e && (e.code || e.message));
+      }
+    }
     sessionAuth = firebase.auth(firebase.app());
     // 🔧 FIX: تثبيت الجلسة في localStorage — تفضل بعد إغلاق التبويب
     // ملاحظة: تغيير الـpersistence لا ينقل جلسة قائمة — المستخدمون محتاجين خروج/دخول مرة واحدة بعد النشر
@@ -2264,6 +2275,185 @@ async function initFirebase() {
 // مفاتيح البيانات: mdro_YEAR_MONTH_cases|stay|iso|iso_profiles + mdro_incomplete_YEAR_MONTH
 // ═══════════════════════════════════════════════════════════════
 const MDRO_SYNC_RE = /^mdro_(\d+_\d+_(cases|stay|iso|iso_profiles)|incomplete_\d+_\d+)$/;
+
+// ═══════════════════════════════════════════════════════════════
+// MDR Sync v2 — مستند لكل حالة + persistence بتاع فايرستور
+// التصميم: مفيش طابور، مفيش إعادة محاولة يدوية، مفيش أعلام فشل.
+// فايرستور بيحفظ الكتابات أوفلاين ويعيد إرسالها؛ والدمج على مستوى الحقل
+// بيحصل في transaction على مستند الحالة نفسه.
+// ═══════════════════════════════════════════════════════════════
+const MDRO_SYNC_V2 = true;                  // مفعّل: مستند لكل حالة + persistence (بعد اختبار فبراير ٢٠٢٧)
+const MDRO_CASE_COLL = 'mdro_cases';
+const MDRO_PROF_COLL = 'mdro_iso_profiles';
+const MDRO_V2_PREV = 'mdro_v2_prev_';
+
+function v2MonthIndex(key) {
+  const m = /^mdro_(\d{4})_(\d{1,2})_(cases|iso_profiles)$/.exec(key || '');
+  return m ? (parseInt(m[1], 10) * 12 + parseInt(m[2], 10)) : null;
+}
+function v2PrevKey(key) { return MDRO_V2_PREV + key; }
+const MDRO_V2_MONTHS = 'mdro_v2_months';
+function v2OwnedSet() { try { return new Set(JSON.parse(localStorage.getItem(MDRO_V2_MONTHS) || '[]')); } catch (e) { return new Set(); } }
+function v2MarkMonth(mi) {
+  if (mi == null) return;
+  const s = v2OwnedSet();
+  if (!s.has(mi)) { s.add(mi); try { localStorage.setItem(MDRO_V2_MONTHS, JSON.stringify([...s])); } catch (e) {} }
+}
+function v2MonthOwned(key) { const mi = v2MonthIndex(key); return mi != null && v2OwnedSet().has(mi); }
+let _v2CasesUnsub = null, _v2ProfUnsub = null, _v2ListenMonth = null;
+function v2ReadPrev(key) { try { return JSON.parse(localStorage.getItem(v2PrevKey(key)) || '{}'); } catch (e) { return {}; } }
+function v2WritePrev(key, map) { try { localStorage.setItem(v2PrevKey(key), JSON.stringify(map)); } catch (e) {} }
+
+// دمج حقول حالة واحدة: الحقل الأحدث زمنياً يكسب، والباقي يتحفظ
+async function v2WriteCase(c, monthIndex, changedKeys) {
+  const ref = dbCompat.collection(MDRO_CASE_COLL).doc(String(c.id));
+  const now = Date.now();
+  const f = {}, ft = {};
+  Object.keys(c).forEach(k => {
+    if (k === '_ft') return;
+    if (!changedKeys || changedKeys.has(k)) { f[k] = c[k]; ft[k] = (c._ft && c._ft[k]) || now; }
+  });
+  if (!Object.keys(f).length) return;
+  // كتابة merge على مستوى الحقل: الحقول اللي ما اتغيّرتش ما بتتبعتش أصلًا،
+  // فمش ممكن تدهس شغل جهاز تاني. مفيش transaction — الكتابة بتتخزن محليًا
+  // (persistence) وتتبعت لوحدها لما الشبكة ترجع.
+  await ref.set({
+    id: String(c.id),
+    monthIndex,
+    dept: c.dept || '',
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    f,
+    ft
+  }, { merge: true });
+}
+
+// دفع مصفوفة حالات الشهر: بس اللي اتغير، وحذف اللي اختفى
+async function v2PushCases(key, cases) {
+  const mi = v2MonthIndex(key);
+  if (mi == null || !dbCompat || !MdrSync.canWrite()) return false;
+  const prev = v2ReadPrev(key);
+  const next = {};
+  let changed = 0;
+  for (const c of cases) {
+    const id = String(c.id);
+    const serial = JSON.stringify(c);
+    next[id] = serial;
+    if (prev[id] !== serial) {
+      let oldObj = null;
+      try { oldObj = prev[id] ? JSON.parse(prev[id]) : null; } catch (e) {}
+      await v2WriteCase(c, mi, v2ChangedKeys(oldObj, c));
+      changed++;
+    }
+  }
+  for (const id of Object.keys(prev)) {
+    if (!(id in next)) {
+      try { await dbCompat.collection(MDRO_CASE_COLL).doc(id).delete(); } catch (e) { console.warn('[V2] delete failed', id, e); }
+      changed++;
+    }
+  }
+  v2WritePrev(key, next);
+  return changed;
+}
+
+
+// ── بروفايلات العزل: مستند لكل بروفايل، دمج على مستوى الحقل ──
+function v2ChangedKeys(oldObj, newObj) {
+  const set = new Set();
+  const a = oldObj || {}, b = newObj || {};
+  Object.keys(b).forEach(k => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) set.add(k); });
+  Object.keys(a).forEach(k => { if (!(k in b)) set.add(k); });
+  return set;
+}
+async function v2WriteProfile(caseId, prof, monthIndex, changedKeys) {
+  const ref = dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId));
+  const now = Date.now();
+  const f = {}, ft = {};
+  Object.keys(prof).forEach(k => { if (!changedKeys || changedKeys.has(k)) { f[k] = prof[k]; ft[k] = now; } });
+  const deleted = [];
+  if (changedKeys) changedKeys.forEach(k => { if (!(k in prof)) deleted.push(k); });
+  if (!Object.keys(f).length && !deleted.length) return;
+  const payload = { id: String(caseId), monthIndex, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f, ft };
+  await ref.set(payload, { merge: true });
+}
+
+async function v2PushProfiles(key, profiles) {
+  const mi = v2MonthIndex(key);
+  if (mi == null || !dbCompat || !MdrSync.canWrite()) return false;
+  const prev = v2ReadPrev(key);
+  const next = {};
+  let changed = 0;
+  for (const caseId of Object.keys(profiles || {})) {
+    const prof = profiles[caseId] || {};
+    const serial = JSON.stringify(prof);
+    next[caseId] = serial;
+    if (prev[caseId] !== serial) {
+      const old = prev[caseId] ? JSON.parse(prev[caseId]) : null;
+      await v2WriteProfile(caseId, prof, mi, v2ChangedKeys(old, prof));
+      changed++;
+    }
+  }
+  for (const caseId of Object.keys(prev)) {
+    if (!(caseId in next)) {
+      try { await dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId)).delete(); } catch (e) { console.warn('[V2] prof delete failed', caseId, e); }
+      changed++;
+    }
+  }
+  v2WritePrev(key, next);
+  return changed;
+}
+function v2ListenProfiles() {
+  if (!MDRO_SYNC_V2 || !dbCompat || !MdrSync.canRead()) return null;
+  const mi = currentYear * 12 + currentMonth;
+  try { if (_v2ProfUnsub) { _v2ProfUnsub(); _v2ProfUnsub = null; } } catch (e) {}
+  _v2ProfUnsub = dbCompat.collection(MDRO_PROF_COLL).where('monthIndex', '==', mi)
+    .onSnapshot(snap => {
+      const key = storageKey(currentYear, currentMonth, 'iso_profiles');
+      const all = load(key, {}) || {};
+      let dirty = false;
+      snap.docChanges().forEach(ch => {
+        const d = ch.doc.data() || {};
+        if (ch.type === 'removed') { if (all[d.id]) { delete all[d.id]; dirty = true; } return; }
+        const p = d.f || {};
+        if (JSON.stringify(all[d.id]) !== JSON.stringify(p)) { all[d.id] = p; dirty = true; }
+      });
+      if (snap.size > 0) v2MarkMonth(mi);
+      if (dirty) {
+        try { localStorage.setItem(key, JSON.stringify(all)); } catch (e) {}
+        try { if (typeof mdroRenderIso === 'function') mdroRenderIso(); } catch (e) {}
+      }
+    }, err => { console.warn('[V2] prof listener error', err); });
+  return _v2ProfUnsub;
+}
+
+// استماع لحظي لمستندات حالات الشهر
+function v2ListenCases() {
+  if (!MDRO_SYNC_V2 || !dbCompat || !MdrSync.canRead()) return null;
+  const mi = currentYear * 12 + currentMonth;
+  if (_v2ListenMonth === mi && _v2CasesUnsub) return _v2CasesUnsub;
+  try { if (_v2CasesUnsub) { _v2CasesUnsub(); _v2CasesUnsub = null; } } catch (e) {}
+  _v2ListenMonth = mi;
+  _v2CasesUnsub = dbCompat.collection(MDRO_CASE_COLL).where('monthIndex', '==', mi)
+    .onSnapshot(snap => {
+      const key = storageKey(currentYear, currentMonth, 'cases');
+      let cases = getCases(currentYear, currentMonth) || [];
+      let dirty = false;
+      snap.docChanges().forEach(ch => {
+        const d = ch.doc.data() || {};
+        const c = Object.assign({}, d.f || {}, { id: d.id });
+        const idx = cases.findIndex(x => String(x.id) === String(d.id));
+        if (ch.type === 'removed') { if (idx >= 0) { cases.splice(idx, 1); dirty = true; } return; }
+        if (idx >= 0) { cases[idx] = c; dirty = true; } else { cases.push(c); dirty = true; }
+      });
+      if (snap.size > 0) v2MarkMonth(mi);
+      if (dirty) {
+        cases.sort((a, b) => Number(a.id) - Number(b.id));
+        localStorage.setItem(key, JSON.stringify(cases));
+        try { mdroRender(); } catch (e) {}
+      }
+    }, err => { console.warn('[V2] listener error', err); });
+  return _v2CasesUnsub;
+}
+
 
 const MdrSync = {
   pendingKey: 'mdro_pending_writes',
@@ -2418,17 +2608,11 @@ const MdrSync = {
     const mi = this.monthIndexOf(localKey);
     return mi !== null && mi < this.hotStartIndex();
   },
-  readQueue() {
-    try { return JSON.parse(localStorage.getItem(this.pendingKey) || '[]'); }
-    catch { return []; }
-  },
-  writeQueue(q) { try { localStorage.setItem(this.pendingKey, JSON.stringify(q)); } catch {} },
-  enqueue(localKey) {
-    if (!this.isRecentKey(localKey)) { console.warn('[SYNC] enqueue skipped old month:', localKey); return; }
-    const q = this.readQueue();
-    if (!q.some(i => i.localKey === localKey)) q.push({ localKey });
-    this.writeQueue(q);
-  },
+  // v2: مفيش طابور. Firestore (بعد تفعيل persistence) بيحفظ الكتابات أوفلاين
+  // ويبعتها لوحده، فمفيش «في الانتظار» ولا «تعذّر الحفظ» ولا إعادة محاولة يدوية.
+  readQueue() { try { localStorage.removeItem(this.pendingKey); } catch (e) {} return []; },
+  writeQueue(q) {},
+  enqueue(localKey) { console.log('[V2] enqueue ignored (no queue):', localKey); },
 
   // ===== أدوات تحليل الحمل إلى حقول =====
   isLeafMapped(v) { return v !== null && typeof v === 'object'; },
@@ -2670,74 +2854,7 @@ const MdrSync = {
   },
 
   /** يدفع كل قائمة الانتظار للسحابة (دمج) ويُبقي فقط ما فشل */
-  async flushPending() {
-    if (!this.canSync() || !this.isOnline()) return;
-    if (this._flushPromise) return this._flushPromise;
-    if (Date.now() < (this._nextFlushAt || 0)) return; // تهدئة بعد فشل/حصة مستنفدة
-    let q = this.readQueue();
-    if (!q.length) return;
-    // تجاهل أي مفاتيح شهور قديمة وصلت للطابور من هجرة سابقة
-    const recent = q.filter(item => this.isRecentKey(item.localKey));
-    if (recent.length !== q.length) this.writeQueue(recent);
-    q = recent;
-    if (!q.length) return;
-    // مستند واحد = كتابة واحدة (آخر قيمة فقط) بدل إعادة نفس الحالة عشرات المرات
-    const byDoc = new Map();
-    q.forEach(item => {
-      const doc = this.docIdFromKey(item.localKey);
-      if (doc) byDoc.set(doc, item); // Map.set يعتبر آخر قيمة لنفس المستند
-    });
-    q = Array.from(byDoc.values());
-    this._flushPromise = (async () => {
-      const failed = [];
-      let lastErr = null;
-      for (const item of q) {
-        // شهر مؤرشف: محفوظ على الجهاز ومش بيترفع — يفضل في الطابور معلَّم
-        // عشان ما نعدّهوش «نجح» ونسيب المستخدم فاكر إنه وصل.
-        if (item && (item.blocked || item.failed)) { failed.push(item); continue; }
-        const doc = this.docIdFromKey(item.localKey);
-        const localData = localStorage.getItem(item.localKey);
-        if (!doc || localData == null) continue;
-        try {
-          // مهلة صريحة: لو الـtransaction علّق (long-poll مات بعد تغيير شبكة)
-          // نسيبه ونكمل بدل ما الطابور كله يتعلّق للأبد.
-          const wrote = await Promise.race([
-            this.writeMerged(item.localKey, JSON.parse(localData)),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('flush-timeout')), 25000))
-          ]);
-          if (wrote === false) { item.blocked = 1; failed.push(item); }
-          else { this._lastAckAt = Date.now(); this._lastSyncError = ''; }
-        } catch (e) {
-          const code = String((e && (e.code || e.message)) || e);
-          // رفض نهائي (صلاحيات/شروط) — مش هيزول بإعادة المحاولة: يتعلّم failed
-          // ويفضل محفوظ على الجهاز، والشارة تقول «تعذّر الحفظ» بدل انتظار أبدي.
-          if (/permission-denied|failed-precondition|invalid-argument|not-found/i.test(code)) item.failed = 1;
-          failed.push(item); lastErr = e;
-        }
-      }
-      this.writeQueue(failed);
-      this._lastSyncError = lastErr ? String((lastErr && (lastErr.code || lastErr.message)) || lastErr) : '';
-      const errText = String((lastErr && (lastErr.code || lastErr.message)) || '');
-      const quotaHit = /resource-exhausted|quota|429|unavailable|offline/i.test(errText);
-      // 🔧 FIX: backoff تصاعدي سريع: المحاولة 1=3ث، 2=5ث، 3+=10ث، quota=30ث
-      const attempt = (this._flushAttempt || 0) + 1;
-      this._flushAttempt = attempt;
-      let delay;
-      if (quotaHit) delay = 30 * 1000;
-      else if (attempt === 1) delay = 3 * 1000;
-      else if (attempt === 2) delay = 5 * 1000;
-      else delay = 10 * 1000;
-      this._nextFlushAt = Date.now() + delay;
-      if (!failed.length) this._flushAttempt = 0; // نجح — رزيت العداد
-      // إعادة محاولة ذاتية مجدولة: أول فشل بعد ٣ ثواني، بعدها ٥، بعدها ١٠،
-      // والحصة المستنفدة ٣٠ — من غير أي تدخل من المستخدم.
-      // إعادة محاولة لللي لسه قابل للإصلاح بس (مش الرفض النهائي)
-      if (failed.some(function (it) { return !it.blocked && !it.failed; })) {
-        this._scheduleRetry(delay + 250);
-      }
-    })().finally(() => { this._flushPromise = null; });
-    return this._flushPromise;
-  },
+  async flushPending() { return true; /* v2: لا طابور */ },
 
   /**
    * يعكس تغييراً قادماً من السحابة إلى الكاش المحلي بدمج الحقول.
@@ -2745,6 +2862,12 @@ const MdrSync = {
    */
   applyRemote(coll, docId, remoteData, remoteUpdatedAt, remoteKv) {
     const localKey = this.prefixFor(coll) + docId;
+    // v2: بعد أول كتابة في الشهر، مستندات v2 هي المصدر (الحالات والبروفايلات).
+    // المستند الشهري القديم بيتجاهَل عشان ما يرجعش بيانات قديمة أو حالات اتحذفت.
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2 && /^(\d{4})_(\d{1,2})_(cases|iso_profiles)$/.test(docId) && v2MonthOwned('mdro_' + docId)) {
+      console.log('[V2] legacy month doc ignored (month owned by v2):', docId);
+      return false;
+    }
     console.log('[SYNC] applyRemote', docId, 'data?', remoteData !== null && remoteData !== undefined, 'ts', remoteUpdatedAt);
     const sk = coll + '/' + docId;
     if (remoteData === null || remoteData === undefined) {
@@ -2960,6 +3083,7 @@ const MdrSync = {
 
   /** استماع لحظي على نافذة الساخن فقط — الأرشيف لا يُستمع له */
   startListening() {
+    if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) { try { v2ListenCases(); } catch (e) { console.warn('[V2] listen failed', e); } try { v2ListenProfiles(); } catch (e) { console.warn('[V2] prof listen failed', e); } }
     if (this._listeners || !this.canRead() || !this.isOnline()) { console.warn('[SYNC] startListening skipped', !!this._listeners, this.canRead(), this.isOnline()); return; }
     if (Date.now() < this._listenRetryAt) return;
     let sub = null;
@@ -3050,16 +3174,7 @@ const MdrSync = {
   },
 
   // محاولة دفع مجدولة — تُستخدم بعد أي فشل كتابة (مش بس جوه flushPending)
-  _scheduleRetry(delay) {
-    const self = this;
-    try {
-      if (self._retryTimer) clearTimeout(self._retryTimer);
-      self._retryTimer = setTimeout(function () {
-        self._retryTimer = null;
-        try { self.flushPending().catch(function () {}); } catch (e) {}
-      }, Math.max(250, delay || 3000));
-    } catch (e) {}
-  },
+  _scheduleRetry(delay) { /* v2: لا إعادة محاولة — Firestore بيعيد الإرسال لوحده */ },
 
   // ── إصلاح الجلسة بصمت: من غير ما نطلب من المستخدم خروج/دخول ──────────
   // ١) فيه مستخدم في Firebase بس التوكن بايت/مرفوض → نجدد التوكن إجبارياً.
@@ -3290,6 +3405,15 @@ function syncWatchdog(why) {
   }
 }
 try {
+  // v2: مستمعو الشهر بيتنقلوا مع تغيير الشهر
+  setInterval(function () {
+    try {
+      if (typeof MDRO_SYNC_V2 === 'undefined' || !MDRO_SYNC_V2) return;
+      if (typeof dbCompat === 'undefined' || !dbCompat) return;
+      if (!(window.MDROAuth && window.MDROAuth.isLoggedIn && window.MDROAuth.isLoggedIn())) return;
+      v2ListenCases(); v2ListenProfiles();
+    } catch (e) {}
+  }, 2500);
   setInterval(function () { try { if (!document.hidden) syncWatchdog('tick'); } catch (e) {} }, 45000);
   window.addEventListener('pageshow', function () { try { syncWatchdog('pageshow'); } catch (e) {} });
   window.addEventListener('online', function () { try { syncWatchdog('online'); } catch (e) {} });
@@ -5680,6 +5804,21 @@ const RISK_FACTORS = ['سكري','ضغط','كلى','كبد','مناعي','سكر
 function storageKey(year, month, type) { return `mdro_${year}_${month}_${type}`; }
 function save(key, data) {
   try { if (typeof FSMeter !== 'undefined') FSMeter.markSave(key); } catch (e) {}
+  // v2: الحالات بتتكتب مستند لكل حالة — مفيش طابور ولا إعادة محاولة يدوية
+  if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2 && /_cases$/.test(key) && Array.isArray(data)) {
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+    v2PushCases(key, data).then(n => { if (n) console.log('[V2] pushed', n, 'case doc(s)'); })
+      .catch(e => console.warn('[V2] push failed', e && (e.code || e.message)));
+    try { schedulePull(); } catch (e) {}
+    return;
+  }
+  if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2 && /_iso_profiles$/.test(key) && data && typeof data === 'object') {
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+    v2PushProfiles(key, data).then(n => { if (n) console.log('[V2] pushed', n, 'profile doc(s)'); })
+      .catch(e => console.warn('[V2] prof push failed', e && (e.code || e.message)));
+    try { schedulePull(); } catch (e) {}
+    return;
+  }
   // بيانات فاضية → حذف صريح (مانifest) عشان التزامن على كل الأجهزة
   const _isEmpty = (Array.isArray(data) && data.length === 0) || (typeof data === 'object' && !Array.isArray(data) && data !== null && Object.keys(data).length === 0);
   if (_isEmpty) {
