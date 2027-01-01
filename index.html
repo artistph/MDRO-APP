@@ -2126,6 +2126,9 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
 // staging auth bypass is intentionally absent in this build.
 
 // تهيئة مثيلات compat (مستقلة عن الموديولار المستخدم في النواة للـ sync)
+// علم المزامنة الجديدة — لازم يتعرّف قبل compatInit (كان بيدخل TDZ ويكسر التهيئة)
+const MDRO_SYNC_V2 = true;                  // مفعّل: مستند لكل حالة + persistence (بعد اختبار فبراير ٢٠٢٧)
+
 (async function compatInit() {
   try {
     if (typeof firebase === 'undefined') { console.warn('compat firebase not loaded'); return; }
@@ -2282,7 +2285,6 @@ const MDRO_SYNC_RE = /^mdro_(\d+_\d+_(cases|stay|iso|iso_profiles)|incomplete_\d
 // فايرستور بيحفظ الكتابات أوفلاين ويعيد إرسالها؛ والدمج على مستوى الحقل
 // بيحصل في transaction على مستند الحالة نفسه.
 // ═══════════════════════════════════════════════════════════════
-const MDRO_SYNC_V2 = true;                  // مفعّل: مستند لكل حالة + persistence (بعد اختبار فبراير ٢٠٢٧)
 const MDRO_CASE_COLL = 'mdro_cases';
 const MDRO_PROF_COLL = 'mdro_iso_profiles';
 const MDRO_V2_PREV = 'mdro_v2_prev_';
