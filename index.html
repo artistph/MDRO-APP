@@ -2137,8 +2137,14 @@ window.MDRo_Sync_stop = window.MDRo_Sync_stop || function(){};
     try { dbCompat.settings({ experimentalForceLongPolling: true }); } catch(e) { console.warn('Firestore long polling:', e); }
     // v2: حفظ محلي حقيقي — الكتابات الأوفلاين تتخزن في IndexedDB وتُرسل لوحدها بعد كده
     if (typeof MDRO_SYNC_V2 !== 'undefined' && MDRO_SYNC_V2) {
-      try { await dbCompat.enableIndexedDbPersistence(); console.log('[V2] persistence ON'); }
-      catch (e) { console.warn('[V2] persistence failed (multi-tab?)', e && e.code); }
+      try {
+        await dbCompat.enablePersistence({ synchronizeTabs: true });
+        window.__v2Persist = 'ok';
+        console.log('[V2] persistence ON');
+      } catch (e) {
+        window.__v2Persist = 'failed:' + ((e && (e.code || e.message)) || 'unknown');
+        console.error('[V2] persistence FAILED — الكتابات الأوفلاين مش هتتحفظ', e && (e.code || e.message));
+      }
     }
     sessionAuth = firebase.auth(firebase.app());
     // 🔧 FIX: تثبيت الجلسة في localStorage — تفضل بعد إغلاق التبويب
@@ -2299,49 +2305,26 @@ function v2ReadPrev(key) { try { return JSON.parse(localStorage.getItem(v2PrevKe
 function v2WritePrev(key, map) { try { localStorage.setItem(v2PrevKey(key), JSON.stringify(map)); } catch (e) {} }
 
 // دمج حقول حالة واحدة: الحقل الأحدث زمنياً يكسب، والباقي يتحفظ
-async function v2WriteCase(c, monthIndex) {
+async function v2WriteCase(c, monthIndex, changedKeys) {
   const ref = dbCompat.collection(MDRO_CASE_COLL).doc(String(c.id));
   const now = Date.now();
-  const plainPayload = () => {
-    const lf = {}, lft = {};
-    Object.keys(c).forEach(k => { if (k === '_ft') return; lf[k] = c[k]; lft[k] = (c._ft && c._ft[k]) || now; });
-    return { id: c.id, monthIndex, dept: lf.dept || '', updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f: lf, ft: lft };
-  };
-  // أوفلاين: المعاملة ما بتكملش من غير شبكة. الكتابة العادية بتتحفظ محليًا (persistence)
-  // وتتبعت لوحدها لما الشبكة ترجع، ودمج الحقول بيحصل وقتها بمقارنة f و ft.
-  if (!MdrSync.isOnline()) { await ref.set(plainPayload(), { merge: true }); return; }
-  try {
-    await v2WriteCaseTx(ref, c, monthIndex, now);
-  } catch (e) {
-    console.warn('[V2] transaction failed, falling back to merge write', e && (e.code || e.message));
-    await ref.set(plainPayload(), { merge: true });
-  }
-}
-async function v2WriteCaseTx(ref, c, monthIndex, now) {
-  await dbCompat.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const remote = snap.exists ? (snap.data() || {}) : null;
-    const remoteFields = (remote && remote.f) || {};
-    const remoteFt = (remote && remote.ft) || {};
-    const localFields = {};
-    const localFt = {};
-    Object.keys(c).forEach(k => { localFields[k] = c[k]; localFt[k] = (c._ft && c._ft[k]) || now; });
-    const outFields = Object.assign({}, remoteFields);
-    const outFt = Object.assign({}, remoteFt);
-    Object.keys(localFields).forEach(k => {
-      const lf = localFt[k] || 0;
-      const rf = remoteFt[k] || 0;
-      if (!(k in remoteFields) || lf >= rf) { outFields[k] = localFields[k]; outFt[k] = lf; }
-    });
-    tx.set(ref, {
-      id: c.id,
-      monthIndex,
-      dept: outFields.dept || '',
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      f: outFields,
-      ft: outFt
-    });
+  const f = {}, ft = {};
+  Object.keys(c).forEach(k => {
+    if (k === '_ft') return;
+    if (!changedKeys || changedKeys.has(k)) { f[k] = c[k]; ft[k] = (c._ft && c._ft[k]) || now; }
   });
+  if (!Object.keys(f).length) return;
+  // كتابة merge على مستوى الحقل: الحقول اللي ما اتغيّرتش ما بتتبعتش أصلًا،
+  // فمش ممكن تدهس شغل جهاز تاني. مفيش transaction — الكتابة بتتخزن محليًا
+  // (persistence) وتتبعت لوحدها لما الشبكة ترجع.
+  await ref.set({
+    id: String(c.id),
+    monthIndex,
+    dept: c.dept || '',
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    f,
+    ft
+  }, { merge: true });
 }
 
 // دفع مصفوفة حالات الشهر: بس اللي اتغير، وحذف اللي اختفى
@@ -2355,7 +2338,12 @@ async function v2PushCases(key, cases) {
     const id = String(c.id);
     const serial = JSON.stringify(c);
     next[id] = serial;
-    if (prev[id] !== serial) { await v2WriteCase(c, mi); changed++; }
+    if (prev[id] !== serial) {
+      let oldObj = null;
+      try { oldObj = prev[id] ? JSON.parse(prev[id]) : null; } catch (e) {}
+      await v2WriteCase(c, mi, v2ChangedKeys(oldObj, c));
+      changed++;
+    }
   }
   for (const id of Object.keys(prev)) {
     if (!(id in next)) {
@@ -2379,43 +2367,15 @@ function v2ChangedKeys(oldObj, newObj) {
 async function v2WriteProfile(caseId, prof, monthIndex, changedKeys) {
   const ref = dbCompat.collection(MDRO_PROF_COLL).doc(String(caseId));
   const now = Date.now();
-  const plainPayload = () => {
-    const lf = {}, lft = {};
-    Object.keys(prof).forEach(k => { lf[k] = prof[k]; lft[k] = now; });
-    return { id: String(caseId), monthIndex, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f: lf, ft: lft };
-  };
-  if (!MdrSync.isOnline()) { await ref.set(plainPayload(), { merge: true }); return; }
-  try {
-    await v2WriteProfileTx(ref, caseId, prof, monthIndex, changedKeys, now);
-  } catch (e) {
-    console.warn('[V2] prof transaction failed, falling back to merge write', e && (e.code || e.message));
-    await ref.set(plainPayload(), { merge: true });
-  }
+  const f = {}, ft = {};
+  Object.keys(prof).forEach(k => { if (!changedKeys || changedKeys.has(k)) { f[k] = prof[k]; ft[k] = now; } });
+  const deleted = [];
+  if (changedKeys) changedKeys.forEach(k => { if (!(k in prof)) deleted.push(k); });
+  if (!Object.keys(f).length && !deleted.length) return;
+  const payload = { id: String(caseId), monthIndex, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), f, ft };
+  await ref.set(payload, { merge: true });
 }
-async function v2WriteProfileTx(ref, caseId, prof, monthIndex, changedKeys, now) {
-  await dbCompat.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const remote = snap.exists ? (snap.data() || {}) : null;
-    const rf = (remote && remote.f) || {};
-    const rft = (remote && remote.ft) || {};
-    const outF = Object.assign({}, rf);
-    const outFt = Object.assign({}, rft);
-    Object.keys(prof).forEach(k => {
-      const lf = changedKeys.has(k) ? now : (rft[k] || 0);
-      if (!(k in rf) || lf >= (rft[k] || 0)) { outF[k] = prof[k]; outFt[k] = lf; }
-    });
-    Object.keys(rf).forEach(k => {
-      if (!(k in prof) && changedKeys.has(k)) { delete outF[k]; delete outFt[k]; }
-    });
-    tx.set(ref, {
-      id: String(caseId),
-      monthIndex,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      f: outF,
-      ft: outFt
-    });
-  });
-}
+
 async function v2PushProfiles(key, profiles) {
   const mi = v2MonthIndex(key);
   if (mi == null || !dbCompat || !MdrSync.canWrite()) return false;
