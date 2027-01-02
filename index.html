@@ -6146,7 +6146,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (!restored) currentMonth = new Date().getMonth();
   currentYear = parseInt(document.getElementById('selYear').value) || currentYear;
-  { const _sy = document.getElementById('selYear'); if (_sy) _sy.value = currentYear; }
+  { const _sy = document.getElementById('selYear'); if (_sy) _sy.value = currentYear; if (window.__yrSync) window.__yrSync(); }
 
   populateSelects();
   buildMonthDropdown();
@@ -15479,7 +15479,7 @@ function loadHistoryMonth(year, month) {
   const yEl = document.getElementById('selYear');
   const mEl = document.getElementById('selMonth');
   const hEl = document.getElementById('homeYear');
-  if (yEl) yEl.value = year;
+  if (yEl) { yEl.value = year; if (window.__yrSync) window.__yrSync(); }
   if (mEl) mEl.value = month;
   if (hEl) hEl.textContent = year;
   document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
@@ -17016,6 +17016,67 @@ function ldmShowWasteDetail(type) {
 })();
 </script>
 
+<style id="mdro-year-dd-css">
+/* ── السنة: قائمة منسدلة واحدة في نفس مكان الخانة القديمة، بنفس المقاس ── */
+#tab-home .card-title { position: relative; z-index: 50; }
+.year-slot { position: relative; z-index: 300; }
+
+/* الخانة الأصلية بتفضل حاملة للقيمة بس (مش ظاهرة) — كل المنطق القديم بيفضل شغال عليها */
+.year-slot .yr-box #selYear {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  opacity: 0 !important; pointer-events: none !important;
+  border: 0 !important; padding: 0 !important; margin: 0 !important;
+}
+
+.year-slot .yr-dd-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 32px; padding: 0 6px 0 8px; cursor: pointer; box-sizing: border-box;
+  font-family: inherit; font-size: 13px; font-weight: 700; border-radius: 9px;
+  background: #ffffff; border: 1px solid rgba(122,152,182,.55); color: #12202e;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 3px rgba(21,45,70,.10);
+}
+[data-dark="1"] .year-slot .yr-dd-btn {
+  background: rgba(255,255,255,.10); border-color: rgba(198,224,247,.55); color: #eaf4ff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.35);
+}
+.year-slot .yr-dd-btn .yr-dd-val { min-width: 34px; text-align: center; }
+.year-slot .yr-dd-chev { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.6; fill: none; opacity: .75; }
+
+.year-slot .yr-dd-panel {
+  position: absolute; top: calc(100% + 6px); inset-inline-end: 0;
+  min-width: 126px; max-height: 172px; overflow-y: auto;
+  padding: 4px; border-radius: 10px; box-sizing: border-box;
+  background: #ffffff; border: 1px solid rgba(122,152,182,.45);
+  box-shadow: 0 10px 22px rgba(21,45,70,.18), 0 2px 6px rgba(21,45,70,.12);
+  scrollbar-width: thin; scrollbar-color: rgba(150,175,200,.55) transparent;
+}
+[data-dark="1"] .year-slot .yr-dd-panel {
+  background: #0f2540; border-color: rgba(198,224,247,.35);
+  box-shadow: 0 12px 26px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.45);
+}
+.year-slot .yr-dd-panel::-webkit-scrollbar { width: 6px; }
+.year-slot .yr-dd-panel::-webkit-scrollbar-track { background: transparent; }
+.year-slot .yr-dd-panel::-webkit-scrollbar-thumb { background: rgba(150,175,200,.5); border-radius: 6px; }
+[data-dark="1"] .year-slot .yr-dd-panel::-webkit-scrollbar-thumb { background: rgba(198,224,247,.4); }
+
+.year-slot .yr-dd-opt {
+  height: 34px; display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: #12202e;
+}
+[data-dark="1"] .year-slot .yr-dd-opt { color: #eaf4ff; }
+.year-slot .yr-dd-opt:hover { background: rgba(23,156,179,.10); }
+[data-dark="1"] .year-slot .yr-dd-opt:hover { background: rgba(255,255,255,.07); }
+.year-slot .yr-dd-opt.sel,
+[data-dark="1"] .year-slot .yr-dd-opt.sel { background: #179CB3; color: #ffffff; }
+
+@media (max-width: 500px) {
+  .year-slot .yr-dd-btn { width: 78px; }
+  .year-slot .yr-dd-panel { min-width: 112px; }
+}
+@media (min-width: 501px) {
+  .year-slot .yr-dd-btn { width: 88px; }
+}
+</style>
 <script id="mdro-approved-js">
 /* السنة بتتنقل لصندوق الأشهر في كل المقاسات. اسم المستشفى في الشريط في الديسكتوب بس. */
 (function () {
@@ -17031,28 +17092,84 @@ function ldmShowWasteDetail(type) {
     if (hosp.parentNode !== wrap) wrap.insertBefore(hosp, wrap.firstChild);
   }
 
-  /* أسهم السنة فوق/تحت بعض، بلون دهبي واضح */
-  function makeStep(yearInp) {
-    var step = document.createElement('span');
-    step.className = 'yr-step';
-    function mk(dir, path, lbl) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'yr-' + dir;
-      b.setAttribute('aria-label', lbl);
-      b.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
-      b.addEventListener('click', function (e) {
-        e.preventDefault(); e.stopPropagation();
-        var v = parseInt(yearInp.value, 10) || new Date().getFullYear();
-        v = Math.min(2040, Math.max(2020, v + (dir === 'up' ? 1 : -1)));
-        yearInp.value = v;
-        yearInp.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      return b;
+  /* قائمة السنوات: عنصر مخصص (مش select) في نفس مكان الخانة، والقيمة بتتكتب في selYear
+     وبعدها بنطلق نفس حدث change القديم — فمفيش أي منطق جديد لتغيير السنة. */
+  function buildDD(box, yearInp) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'yr-dd-btn';
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<span class="yr-dd-val"></span>' +
+      '<svg class="yr-dd-chev" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    var panel = document.createElement('div');
+    panel.className = 'yr-dd-panel';
+    panel.setAttribute('role', 'listbox');
+    panel.style.display = 'none';
+    box.appendChild(btn);
+    box.appendChild(panel);
+
+    var valEl = btn.querySelector('.yr-dd-val');
+    var open = false;
+
+    function curYear() { return parseInt(yearInp.value, 10) || new Date().getFullYear(); }
+    function sync() { valEl.textContent = curYear(); }
+    window.__yrSync = sync;
+    sync();
+
+    /* ٢٠٢٦ لحد السنة الحالية + ١٠، وسنة جديدة بتتضاف لوحدها كل سنة */
+    function years() {
+      var out = [], last = new Date().getFullYear() + 10;
+      for (var y = 2026; y <= last; y++) out.push(y);
+      return out;
     }
-    step.appendChild(mk('up', 'M6 15l6-6 6 6', 'سنة أحدث'));
-    step.appendChild(mk('dn', 'M6 9l6 6 6-6', 'سنة أقدم'));
-    return step;
+
+    function close() {
+      if (!open) return;
+      open = false;
+      panel.style.display = 'none';
+      btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', onDoc, true);
+      document.removeEventListener('keydown', onKey);
+    }
+    function onDoc(e) { if (!box.contains(e.target)) close(); }
+    function onKey(e) { if (e.key === 'Escape') { close(); btn.focus(); } }
+
+    function pick(y) {
+      close();
+      if (y === curYear()) return;
+      yearInp.value = y;
+      sync();
+      yearInp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function show() {
+      panel.innerHTML = '';
+      var c = curYear();
+      years().forEach(function (y) {
+        var o = document.createElement('div');
+        o.className = 'yr-dd-opt' + (y === c ? ' sel' : '');
+        o.setAttribute('role', 'option');
+        o.setAttribute('aria-selected', y === c ? 'true' : 'false');
+        o.textContent = y;
+        o.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); pick(y); });
+        panel.appendChild(o);
+      });
+      open = true;
+      panel.style.display = 'block';
+      btn.setAttribute('aria-expanded', 'true');
+      var sel = panel.querySelector('.yr-dd-opt.sel');
+      if (sel) panel.scrollTop = Math.max(0, sel.offsetTop - (panel.clientHeight - sel.offsetHeight) / 2);
+      document.addEventListener('click', onDoc, true);
+      document.addEventListener('keydown', onKey);
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (open) close(); else show();
+    });
+    yearInp.addEventListener('change', sync);
+    yearInp.addEventListener('input', sync);
   }
 
   function placeYear() {
@@ -17069,7 +17186,7 @@ function ldmShowWasteDetail(type) {
     var box = document.createElement('span');
     box.className = 'yr-box';
     box.appendChild(yearInp);
-    box.appendChild(makeStep(yearInp));
+    buildDD(box, yearInp);
     slot.appendChild(box);
     card.appendChild(slot);
     var hy = document.getElementById('homeYear');
