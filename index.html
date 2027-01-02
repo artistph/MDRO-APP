@@ -5,6 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <!-- الوضع الليلي من أول رسم: قبل كده كان بيتطبّق في آخر الصفحة، فالصفحة كانت بترسم فاتحة لحظة -->
 <script>try{if(localStorage.getItem('mdro_dark')==='1')document.documentElement.setAttribute('data-dark','1');}catch(e){}</script>
+<!-- فحص نسخة البناء: أي جهاز لسه على نسخة قديمة يعمل تحديث لوحده مرة واحدة، بدل ما يفضل شغال على كود قديم من غير ما حد يعرف -->
+<script>
+(function () {
+  var BUILD = '20270102-1'; // نسخة الصفحة دي — لازم تتغير في كل نشر ومعاها version.json
+  var KEY = 'mdro_build_reload'; // آخر build عملنا لها reload — عشان مفيش أي لوب
+  window.MDRO_BUILD = BUILD;
+  if (navigator.onLine === false) return; // أوفلاين: نفتح عادي بالنسخة المخزنة
+  var url;
+  try { var u = new URL('version.json', document.baseURI); u.searchParams.set('t', String(Date.now())); url = u.href; }
+  catch (e) { url = 'version.json?t=' + Date.now(); }
+  fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      var remote = (j && typeof j.build === 'string') ? j.build.trim() : '';
+      if (!remote || remote === BUILD) return;
+      var tried = '';
+      try { tried = localStorage.getItem(KEY) || ''; } catch (e) {}
+      if (tried === remote) return; // جربنا المرة اللي فاتت — نسيب التطبيق يفتح عادي
+      var saved = false;
+      try { localStorage.setItem(KEY, remote); saved = localStorage.getItem(KEY) === remote; } catch (e) { saved = false; }
+      if (!saved) return; // مش قادرين نسجل المحاولة → مفيش reload (منع أي لوب)
+      try { var n = new URL(location.href); n.searchParams.set('_v', remote); location.replace(n.href); }
+      catch (e) { location.reload(); }
+    })
+    .catch(function () {}); // فشل الشبكة أو الملف مش موجود: التطبيق يفتح عادي
+})();
+</script>
 <meta name="theme-color" content="#0f2a4a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
