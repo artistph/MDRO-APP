@@ -4850,6 +4850,34 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   #monthSummaryCard .sum-empty-msg { min-height: 168px; }
 }
 </style>
+<style>
+  /* ═══ كارت الملخص: عنوان الشهر بنفس الارتفاع بالظبط في الشهر العادي والمؤرشف ═══
+     سطر الشهر زي ما هو، وسطر «أرشيف للقراءة فقط» تحته بخط أصغر وبنفس أيقونة زرار الأرشيف.
+     الاتنين جوه ارتفاع سطر الشهر (أقل من ارتفاع زرار «تعديل الحالات»)، فالبوكس مابيكبرش
+     ولا بيزق اللي تحته، والتنقل بين شهر عادي ومؤرشف مابيعملش أي حركة في الصفحة. */
+  #monthSummaryCard .card-title { align-items: center; }
+  #monthSummaryCard .sum-title {
+    display: flex; flex-direction: column; justify-content: center;
+    min-width: 0; flex: 0 1 auto;
+  }
+  #monthSummaryCard .sum-title #summaryMonthName {
+    display: block; font-size: 13px; line-height: 16px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #monthSummaryCard .sum-arch-tag {
+    display: none; align-items: center; gap: 3px;
+    font-size: 9px; line-height: 11px; font-weight: 700;
+    color: #6b7f96; white-space: nowrap;
+  }
+  #monthSummaryCard .sum-arch-tag .sum-arch-ico {
+    width: 10px; height: 10px; flex: none; display: inline-block;
+    background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNScgaGVpZ2h0PScxNScgdmlld0JveD0nMCAwIDI0IDI0JyBmaWxsPSdub25lJyBzdHJva2U9JyM3ZDkzYTgnIHN0cm9rZS13aWR0aD0nMi42JyBzdHJva2UtbGluZWNhcD0ncm91bmQnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnPjxwYXRoIGQ9J00zIDhhMiAyIDAgMCAxIDItMmg0bDIgMmg4YTIgMiAwIDAgMSAyIDJ2OGEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnonLz48cGF0aCBkPSdNNiAxMmgxMicvPjwvc3ZnPg==") center / 10px 10px no-repeat;
+  }
+  [data-dark="1"] #monthSummaryCard .sum-arch-tag { color: #93a9bd; }
+  [data-dark="1"] #monthSummaryCard .sum-arch-tag .sum-arch-ico {
+    background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNScgaGVpZ2h0PScxNScgdmlld0JveD0nMCAwIDI0IDI0JyBmaWxsPSdub25lJyBzdHJva2U9JyM5M2E5YmQnIHN0cm9rZS13aWR0aD0nMi42JyBzdHJva2UtbGluZWNhcD0ncm91bmQnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnPjxwYXRoIGQ9J00zIDhhMiAyIDAgMCAxIDItMmg0bDIgMmg4YTIgMiAwIDAgMSAyIDJ2OGEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnonLz48cGF0aCBkPSdNNiAxMmgxMicvPjwvc3ZnPg==");
+  }
+</style>
 </head>
 <body>
 
@@ -4931,7 +4959,8 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   </div>
 
   <div class="card" id="monthSummaryCard" style="display:none">
-    <div class="card-title"><span class="icon">📋</span> <span id="summaryMonthName"></span>
+    <div class="card-title"><span class="icon">📋</span>
+      <span class="sum-title"><span id="summaryMonthName"></span><span id="summaryArchiveTag" class="sum-arch-tag"><i class="sum-arch-ico"></i><span>أرشيف للقراءة فقط</span></span></span>
       <button class="btn btn-warn sum-edit-btn" onclick="switchTab('editcases')">✏️ تعديل الحالات</button>
     </div>
     <div class="results-grid" id="summaryStats"></div>
@@ -6296,6 +6325,13 @@ function buildMonthGrid() {
   showMonthSummary();
 }
 
+function _setSummaryArchiveTag(on) {
+  var t = document.getElementById('summaryArchiveTag');
+  if (!t) return;
+  t.style.display = on ? 'inline-flex' : 'none';
+  t.setAttribute('aria-hidden', on ? 'false' : 'true');
+}
+
 function showMonthSummary() {
   const cases = getExpandedCases(currentYear, currentMonth);
   const card = document.getElementById('monthSummaryCard');
@@ -6304,7 +6340,8 @@ function showMonthSummary() {
     // شهر فاضي: البوكس يفضل مكانه بنفس شكله، برسالة واحدة، والزرار يتعطّل
     card.style.display = 'block';
     const _archEmpty = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
-    document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_archEmpty ? ' — 📦 أرشيف (قراءة فقط)' : '');
+    document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear;
+    _setSummaryArchiveTag(_archEmpty);
     const ssEmpty = document.getElementById('summaryStats');
     ssEmpty.style.gridTemplateColumns = '1fr';
     ssEmpty.innerHTML = '<div class="sum-empty-msg">لم يتم إدخال حالات في هذا الشهر</div>';
@@ -6316,7 +6353,8 @@ function showMonthSummary() {
   if (_ssFull) _ssFull.style.gridTemplateColumns = '';
   if (editBtn) { editBtn.disabled = false; editBtn.removeAttribute('aria-disabled'); }
   const _arch = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
-  document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_arch ? ' — 📦 أرشيف (قراءة فقط)' : '');
+  document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear;
+  _setSummaryArchiveTag(_arch);
   const stay = getStay(currentYear, currentMonth);
   const totalStay = Object.values(stay).reduce((a,b) => a + (parseFloat(b)||0), 0);
   const klebCount = cases.filter(c => c.genus === 'Klebsiella').length;
@@ -8754,6 +8792,14 @@ function pushLayer(id, closeFn) {
 function removeLayer(id) {
   const i = _layerStack.findIndex(l => l.id === id);
   if (i >= 0) _layerStack.splice(i, 1);
+  /* شبكة أمان: أي طبقة اتشالت من الصفحة من غير ما تسجّل خروجها (remove بدل _popupShellClose)
+     متفضلش معلّقة في الستاك وتقفل الصفحة كلها بـ inert + overflow:hidden */
+  for (let j = _layerStack.length - 1; j >= 0; j--) {
+    const lid = _layerStack[j] && _layerStack[j].id;
+    if (typeof lid === 'string' && lid.indexOf('popup-') === 0 && !document.querySelector('[data-layer-id="' + lid + '"]')) {
+      _layerStack.splice(j, 1);
+    }
+  }
   if (!_layerStack.length) { document.body.classList.remove('layer-open'); _setUnderlyingInert(false); }
 }
 function closeTopLayer() {
@@ -11565,7 +11611,7 @@ function showStatDeptPopup(type) {
 
   const rows = entries.map(([dept, n]) => {
     const pct = total > 0 ? (n/total*100).toFixed(1) : 0;
-    return '<div onclick="openDeptDrillDown(\'' + type + '\',\'' + String(dept).replace(/'/g, "\\'") + '\');this.closest(\'div[style*=fixed]\').remove()" ' +
+    return '<div onclick="openDeptDrillDown(\'' + type + '\',\'' + String(dept).replace(/'/g, "\\'") + '\');_popupShellClose(this.closest(\'div[style*=fixed]\'))" ' +
       'style="display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid ' + s.border + ';color:' + s.text + ';cursor:pointer;border-radius:6px" ' +
       'onmouseover="this.style.background=\'' + s.border + '\'" onmouseout="this.style.background=\'transparent\'">' +
       '<div style="flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis">' + dept + '</div>' +
@@ -11667,7 +11713,7 @@ function openDeptDrillDown(type, dept) {
     z: 600,
     title,
     sub: MONTHS[currentMonth] + ' ' + currentYear + ' – ' + filtered.length + ' حالة',
-    back: "this.closest('div[style*=fixed]').remove();showStatDeptPopup('" + type + "')",
+    back: "_popupShellClose(this.closest('div[style*=fixed]'));showStatDeptPopup('" + type + "')",
     body: rows
   });
 }
