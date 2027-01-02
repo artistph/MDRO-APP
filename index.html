@@ -4812,6 +4812,17 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
     #abxPickerBox { border-radius: 16px; max-width: 560px; max-height: 82vh; }
   }
 </style>
+<style id="mdro-empty-msg-css">
+/* الشهر الفاضي: ارتفاع الرسالة يتبع ارتفاع شبكة الحالات — نفس ارتفاع الكارت ونفس المسافة */
+#monthSummaryCard .sum-empty-msg {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 190px; text-align: center; color: var(--text);
+  font-family: inherit; font-size: 15px; font-weight: 600;
+}
+@media (max-width: 500px) {
+  #monthSummaryCard .sum-empty-msg { min-height: 168px; }
+}
+</style>
 </head>
 <body>
 
@@ -6269,7 +6280,7 @@ function showMonthSummary() {
     document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_archEmpty ? ' — 📦 أرشيف (قراءة فقط)' : '');
     const ssEmpty = document.getElementById('summaryStats');
     ssEmpty.style.gridTemplateColumns = '1fr';
-    ssEmpty.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:190px;text-align:center;color:var(--text);font-family:inherit;font-size:15px;font-weight:600">لم يتم إدخال حالات في هذا الشهر</div>';
+    ssEmpty.innerHTML = '<div class="sum-empty-msg">لم يتم إدخال حالات في هذا الشهر</div>';
     if (editBtn) { editBtn.disabled = true; editBtn.setAttribute('aria-disabled', 'true'); }
     return;
   }
