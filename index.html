@@ -3923,6 +3923,14 @@ setInterval(() => { /* لا فحص أجهزة — الأدوار من MDROAuth �
   [data-dark="1"] .month-btn.is-current.has-data:not(.closed)::after { background: #f2c94c; }
 
   /* ── زر تعديل الحالات جوه عنوان كارت الملخص: كحلي بارز زي أزرار الشهور ── */
+  #monthSummaryCard .card-title .sum-edit-btn:disabled,
+  #monthSummaryCard .card-title .sum-edit-btn[aria-disabled="true"] {
+    opacity: .45 !important;
+    filter: grayscale(1) !important;
+    cursor: default !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+  }
   #monthSummaryCard .card-title .sum-edit-btn {
     margin-inline-start: auto;
     flex: 0 0 auto;
@@ -6253,8 +6261,22 @@ function buildMonthGrid() {
 function showMonthSummary() {
   const cases = getExpandedCases(currentYear, currentMonth);
   const card = document.getElementById('monthSummaryCard');
-  if (cases.length === 0) { card.style.display = 'none'; return; }
+  const editBtn = card.querySelector('.sum-edit-btn');
+  if (cases.length === 0) {
+    // شهر فاضي: البوكس يفضل مكانه بنفس شكله، برسالة واحدة، والزرار يتعطّل
+    card.style.display = 'block';
+    const _archEmpty = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
+    document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_archEmpty ? ' — 📦 أرشيف (قراءة فقط)' : '');
+    const ssEmpty = document.getElementById('summaryStats');
+    ssEmpty.style.gridTemplateColumns = '1fr';
+    ssEmpty.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:190px;text-align:center;color:var(--text);font-family:inherit;font-size:15px;font-weight:600">لم يتم إدخال حالات في هذا الشهر</div>';
+    if (editBtn) { editBtn.disabled = true; editBtn.setAttribute('aria-disabled', 'true'); }
+    return;
+  }
   card.style.display = 'block';
+  const _ssFull = document.getElementById('summaryStats');
+  if (_ssFull) _ssFull.style.gridTemplateColumns = '';
+  if (editBtn) { editBtn.disabled = false; editBtn.removeAttribute('aria-disabled'); }
   const _arch = typeof MdrSync !== 'undefined' && MdrSync.isArchiveMonth(currentYear, currentMonth);
   document.getElementById('summaryMonthName').textContent = MONTHS[currentMonth] + ' ' + currentYear + (_arch ? ' — 📦 أرشيف (قراءة فقط)' : '');
   const stay = getStay(currentYear, currentMonth);
